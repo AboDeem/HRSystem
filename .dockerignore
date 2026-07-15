@@ -1,0 +1,10 @@
+**/bin/
+**/obj/
+**/.vs/
+**/.vscode/
+**/.git/
+logs/
+frontend/node_modules/
+*.user
+*.suo
+*.cache

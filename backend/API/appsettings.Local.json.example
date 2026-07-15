@@ -1,0 +1,11 @@
+{
+  "_comment": "Copy this file to appsettings.Local.json (gitignored) and fill in real local values. Never commit appsettings.Local.json.",
+  "Jwt": {
+    "SigningKey": "ReplaceWithYourOwnLocalSecretKeyOfAtLeast32Chars!"
+  },
+  "SeedData": {
+    "DefaultAdmin": {
+      "Password": "ReplaceWithYourOwnLocalAdminPassword"
+    }
+  }
+}

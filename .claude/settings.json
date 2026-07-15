@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(curl -s -o /dev/null -w \"API status: %{http_code}\\\\n\" http://localhost:5177/ --max-time 5)",
+      "PowerShell(Get-Process -Id 36852 -ErrorAction SilentlyContinue)",
+      "Bash(curl -s -X POST http://localhost:5177/api/auth/login -H \"Content-Type: application/json\" -d '{\"emailOrUsername\":\"admin@smit.local\",\"password\":\"Admin@123456\"}' --max-time 10 -w \"\\\\nHTTP:%{http_code}\\\\n\")",
+      "Bash(curl -s -X POST http://localhost:5173/api/auth/login -H \"Content-Type: application/json\" -d '{\"emailOrUsername\":\"admin@smit.local\",\"password\":\"Admin@123456\"}' --max-time 10 -o /dev/null -w \"Frontend proxy login: %{http_code}\\\\n\")",
+      "Bash(curl -s -o /dev/null -w \"API: %{http_code}\\\\n\" http://localhost:5177/ --max-time 5)",
+      "Bash(curl -s -o /dev/null -w \"Frontend: %{http_code}\\\\n\" http://localhost:5173/ --max-time 5)"
+    ]
+  }
+}

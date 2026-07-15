@@ -1,0 +1,35 @@
+using SMIT.HR.Domain.Payroll.Enums;
+
+namespace SMIT.HR.Application.Payroll.Dtos;
+
+public sealed record PayslipDto(
+    Guid Id,
+    Guid PayrollRunId,
+    Guid PayrollRunEmployeeId,
+    Guid EmployeeId,
+    string EmployeeNumber,
+    string EmployeeNameEnglish,
+    string EmployeeNameArabic,
+    Guid PayrollPeriodId,
+    string PayrollPeriodCode,
+    string PayrollPeriodName,
+    DateOnly PayrollPeriodStartDate,
+    DateOnly PayrollPeriodEndDate,
+    Guid PayrollGroupId,
+    string PayrollGroupCode,
+    string PayrollGroupNameEnglish,
+    string PayrollGroupNameArabic,
+    Guid? EmploymentContractId,
+    string? ContractNumber,
+    string? ContractType,
+    decimal? ContractBasicSalary,
+    decimal? ContractHousingAllowance,
+    decimal? ContractTransportationAllowance,
+    decimal GrossEarnings,
+    decimal TotalDeductions,
+    decimal NetSalary,
+    DateTime GeneratedAtUtc,
+    PayslipStatus Status,
+    IReadOnlyCollection<PayslipLineDto> Lines,
+    DateTime CreatedAtUtc,
+    DateTime? ModifiedAtUtc);

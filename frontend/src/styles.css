@@ -1,0 +1,338 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --brand-blue: #0b5285;
+    --brand-blue-strong: #083f66;
+    --brand-blue-soft: #e8f1f6;
+    --brand-blue-muted: #5c7082;
+    --brand-orange: #ff6b3b;
+    --brand-orange-strong: #d94f29;
+    --brand-orange-soft: #fff0ea;
+    --brand-ink: #020303;
+    --brand-cream: #f8f6e4;
+    --brand-page: #f3f6f8;
+    --brand-border: #d8e3ea;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    margin: 0;
+    background: var(--brand-page);
+  }
+
+  input {
+    direction: ltr;
+  }
+}
+
+@layer components {
+  .app-shell {
+    @apply min-h-screen text-zinc-950;
+    background:
+      linear-gradient(180deg, rgba(11, 82, 133, 0.08), rgba(243, 246, 248, 0) 260px),
+      var(--brand-page);
+  }
+
+  .app-header {
+    @apply border-b bg-white;
+    border-color: var(--brand-border);
+  }
+
+  .login-card {
+    @apply w-full rounded-lg border bg-white p-5 shadow-sm;
+    border-color: var(--brand-border);
+  }
+
+  .brand-mark {
+    @apply grid h-10 w-10 place-items-center rounded-md text-white;
+    background: linear-gradient(135deg, var(--brand-blue), var(--brand-blue-strong));
+    box-shadow: 0 8px 18px rgba(11, 82, 133, 0.18);
+  }
+
+  .brand-icon {
+    color: var(--brand-blue);
+  }
+
+  .panel {
+    @apply rounded-lg border bg-white p-4 shadow-sm;
+    border-color: var(--brand-border);
+  }
+
+  .panel-title {
+    @apply mb-4 flex items-center gap-2 text-zinc-900;
+  }
+
+  .panel-title h2 {
+    @apply text-base font-semibold;
+  }
+
+  .field {
+    @apply grid gap-1;
+  }
+
+  .field span {
+    @apply text-sm font-medium text-zinc-700;
+  }
+
+  .field input {
+    @apply h-10 w-full rounded-md border bg-white px-3 text-sm outline-none transition focus:ring-2;
+    border-color: var(--brand-border);
+  }
+
+  .field input:focus {
+    border-color: var(--brand-blue);
+    --tw-ring-color: rgba(11, 82, 133, 0.15);
+  }
+
+  .primary-button {
+    @apply inline-flex h-10 items-center justify-center gap-2 rounded-md px-4 text-sm font-semibold text-white transition disabled:cursor-not-allowed;
+    background: var(--brand-blue);
+  }
+
+  .primary-button:hover {
+    background: var(--brand-blue-strong);
+  }
+
+  .primary-button:disabled {
+    background: #a1a1aa;
+  }
+
+  .secondary-button {
+    @apply inline-flex h-10 items-center justify-center gap-2 rounded-md border bg-white px-4 text-sm font-semibold transition disabled:cursor-not-allowed disabled:text-zinc-400;
+    border-color: var(--brand-border);
+    color: var(--brand-blue-strong);
+  }
+
+  .secondary-button:hover {
+    background: var(--brand-blue-soft);
+  }
+
+  .view-tabs {
+    @apply inline-flex rounded-lg border bg-white p-1 shadow-sm;
+    border-color: var(--brand-border);
+  }
+
+  .view-tab {
+    @apply inline-flex h-10 min-w-32 items-center justify-center gap-2 rounded-md px-4 text-sm font-semibold transition;
+    color: var(--brand-blue-muted);
+  }
+
+  .view-tab:hover {
+    background: var(--brand-blue-soft);
+    color: var(--brand-blue-strong);
+  }
+
+  .view-tab-active {
+    @apply text-white;
+    background: var(--brand-blue);
+  }
+
+  .view-tab-active:hover {
+    background: var(--brand-blue);
+    color: white;
+  }
+
+  .metric-row {
+    @apply grid gap-3 md:grid-cols-3;
+  }
+
+  .metric {
+    @apply flex min-h-20 items-center gap-3 rounded-lg border bg-white p-4 shadow-sm;
+    border-color: var(--brand-border);
+  }
+
+  .data-table {
+    @apply w-full min-w-[760px] border-collapse text-sm;
+  }
+
+  .data-table th {
+    @apply border-b px-3 py-3 text-right font-semibold;
+    background: var(--brand-blue-soft);
+    border-color: var(--brand-border);
+    color: var(--brand-blue-strong);
+  }
+
+  .data-table td {
+    @apply border-b px-3 py-3 align-middle;
+    border-color: #edf2f5;
+  }
+
+  .dashboard-shell {
+    @apply mx-auto grid max-w-7xl gap-4 px-5 py-5;
+  }
+
+  .dashboard-hero {
+    @apply flex flex-col gap-3 rounded-lg border bg-white p-4 shadow-sm md:flex-row md:items-center md:justify-between;
+    border-color: var(--brand-border);
+  }
+
+  .dashboard-title p {
+    @apply text-xs font-semibold uppercase;
+    color: var(--brand-orange-strong);
+  }
+
+  .dashboard-title h2 {
+    @apply mt-1 text-2xl font-semibold text-zinc-950;
+  }
+
+  .report-metrics {
+    @apply grid gap-3 sm:grid-cols-2 xl:grid-cols-4;
+  }
+
+  .report-metric {
+    @apply flex min-h-28 items-center gap-3 rounded-lg border bg-white p-4 shadow-sm;
+    border-color: var(--brand-border);
+  }
+
+  .report-metric-icon {
+    @apply grid h-11 w-11 shrink-0 place-items-center rounded-md;
+    background: var(--brand-blue-soft);
+    color: var(--brand-blue);
+  }
+
+  .report-metric-label {
+    @apply text-xs font-medium text-zinc-500;
+  }
+
+  .report-metric-value {
+    @apply mt-1 text-xl font-semibold text-zinc-950;
+  }
+
+  .report-metric-detail {
+    @apply mt-1 text-xs text-zinc-500;
+  }
+
+  .dashboard-grid {
+    @apply grid gap-4 lg:grid-cols-2;
+  }
+
+  .chart-panel {
+    @apply min-h-72 rounded-lg border bg-white p-4 shadow-sm;
+    border-color: var(--brand-border);
+  }
+
+  .chart-header {
+    @apply mb-4 flex items-center gap-2 text-zinc-900;
+  }
+
+  .chart-header h3 {
+    @apply text-base font-semibold;
+  }
+
+  .empty-report {
+    @apply grid min-h-44 place-items-center rounded-md border border-dashed text-sm text-zinc-500;
+    border-color: var(--brand-border);
+  }
+
+  .bar-chart {
+    @apply grid gap-4;
+  }
+
+  .bar-row,
+  .payroll-row {
+    @apply grid gap-2;
+  }
+
+  .bar-label,
+  .payroll-label {
+    @apply flex items-center justify-between gap-3 text-sm;
+  }
+
+  .bar-label span,
+  .payroll-label span {
+    @apply truncate text-zinc-700;
+  }
+
+  .bar-label strong,
+  .payroll-label strong {
+    @apply shrink-0 font-semibold text-zinc-950;
+  }
+
+  .bar-track {
+    @apply h-3 overflow-hidden rounded-full;
+    background: #edf2f5;
+  }
+
+  .bar-fill {
+    @apply h-full rounded-full transition-all;
+    background: var(--brand-blue);
+  }
+
+  .payroll-bars {
+    @apply grid gap-4;
+  }
+
+  .payroll-fill {
+    @apply h-full rounded-full transition-all;
+    background: var(--brand-orange);
+  }
+
+  .donut-layout {
+    @apply flex flex-col items-center gap-5 sm:flex-row sm:items-center sm:justify-center;
+  }
+
+  .donut-chart {
+    --value: 0%;
+    @apply relative grid h-40 w-40 shrink-0 place-items-center rounded-full text-center;
+    background: conic-gradient(var(--brand-blue) var(--value), #e4e4e7 0);
+  }
+
+  .donut-chart::after {
+    content: "";
+    @apply absolute inset-5 rounded-full bg-white;
+  }
+
+  .donut-chart span,
+  .donut-chart small {
+    @apply relative z-10 block;
+  }
+
+  .donut-chart span {
+    @apply text-3xl font-semibold text-zinc-950;
+  }
+
+  .donut-chart small {
+    @apply text-xs font-semibold;
+    color: var(--brand-orange-strong);
+  }
+
+  .legend-list {
+    @apply grid w-full gap-3 sm:max-w-xs;
+  }
+
+  .legend-item,
+  .status-item {
+    @apply flex items-center justify-between gap-3 rounded-md border px-3 py-3 text-sm;
+    background: #f8fafb;
+    border-color: var(--brand-border);
+  }
+
+  .legend-item span,
+  .status-item span {
+    @apply text-zinc-600;
+  }
+
+  .legend-item strong,
+  .status-item strong {
+    @apply font-semibold text-zinc-950;
+  }
+
+  .status-list {
+    @apply grid gap-3;
+  }
+
+  .status-item > div {
+    @apply flex items-center gap-3;
+  }
+
+  .status-item small {
+    @apply text-xs font-semibold;
+    color: var(--brand-orange-strong);
+  }
+}

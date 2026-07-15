@@ -1,0 +1,454 @@
+شرح النظام وسجل التعديلات
+===========================
+
+اسم النظام:
+SMIT HR & Payroll
+
+الغرض من هذا الملف:
+هذا الملف هو المرجع النصي المختصر لشرح النظام بالكامل، ويجب تحديثه مع كل تعديل يتم على الكود.
+عند أي تعديل جديد، أضف إدخالا جديدا في قسم "سجل التعديلات" يتضمن:
+- تاريخ ووقت التعديل بتوقيت Asia/Riyadh.
+- ملخص واضح لما تم تغييره.
+- الملفات أو الطبقات التي تأثرت.
+- طريقة التحقق، مثل build أو tests أو مراجعة يدوية.
+
+آخر تحديث:
+2026-07-14 17:00:00 +03:00
+
+
+نظرة عامة
+----------
+النظام عبارة عن منصة موارد بشرية ورواتب مهيأة للسوق السعودي. يركز التصميم الحالي على إدارة الموظفين،
+بيانات التنظيم الأساسية، أساس عقود العمل، أساس إعداد التعويضات في الرواتب، المصادقة والصلاحيات،
+وبداية منطق الرواتب من خلال حساب اشتراكات GOSI. تم بناء الخلفية باستخدام ASP.NET Core و .NET 8
+مع Clean Architecture، ويظهر اتجاه توسع واضح نحو الحضور، الامتثال، WPS، Mudad، Qiwa، وتجربة واجهة React لاحقا.
+
+
+هيكل المشروع
+-------------
+backend/
+  يحتوي الحل الرئيسي SMIT.HRSystem.sln ومشاريع النظام الأساسية:
+  - Domain: قواعد العمل والكيانات والقيم الثابتة فقط.
+  - Application: أوامر واستعلامات CQRS، DTOs، Validators، واجهات المستودعات، والسياسات.
+  - Infrastructure: EF Core، SQL Server، المستودعات، المصادقة، وتهيئة قاعدة البيانات.
+  - API: Controllers، عقود الطلبات، JWT، Swagger، ProblemDetails، وربط الطبقات.
+
+docs/
+  يحتوي وثائق التصميم والخطوات الفنية. هذا الملف يجب أن يبقى محدثا مع أي تعديل على الكود.
+
+frontend/
+  مجلد مخصص للواجهة الأمامية المتوقعة باستخدام React + Vite + Tailwind، لكن لا تظهر فيه ملفات
+واجهة فعلية ضمن الهيكل الحالي.
+
+Employee/
+  يوجد مجلد Employee مستقل خارج backend يبدو كوحدة أو نموذج سابق لإدارة الموظفين. عند التطوير
+الجديد، يفضل الاعتماد على بنية backend الحالية ما لم توجد حاجة صريحة للتعامل مع هذا المسار.
+
+
+المعمارية
+----------
+يعتمد النظام على Clean Architecture:
+
+1. Domain
+   يحتوي منطق الأعمال الصافي بدون اعتماد على Web أو EF Core أو Infrastructure.
+   أمثلة حالية:
+   - Employee aggregate.
+   - EmploymentContract entity.
+   - PayrollGroup و SalaryComponent و EmployeeSalaryPackage entities.
+   - AppUser entity.
+   - AuditableEntity.
+   - Value Objects مثل LocalizedName و NationalIdentifier و EmployeeBankAccount.
+   - Enums مثل EmploymentStatus و Gender و DocumentType.
+   - GosiCalculator ومنطق حساب الاشتراكات.
+
+2. Application
+   يحتوي حالات الاستخدام والتنسيق بين قواعد الدومين والمخازن.
+   أمثلة حالية:
+   - MediatR commands و queries للموظفين.
+   - MediatR commands و queries لعقود العمل.
+   - MediatR commands و queries لمجموعات الرواتب ومكونات الراتب وباقات رواتب الموظفين.
+   - أوامر تسجيل الدخول وتسجيل المستخدمين.
+   - استعلام المستخدم الحالي.
+   - CalculateGosiQuery.
+   - FluentValidation عبر ValidationBehavior.
+   - واجهات IEmployeeRepository و IEmploymentContractRepository و IPayrollGroupRepository و ISalaryComponentRepository و IEmployeeSalaryPackageRepository و IUserRepository و IUnitOfWork.
+   - سياسات وأدوار التطبيق مثل Admin و HR و Employee.
+
+3. Infrastructure
+   يحتوي التفاصيل التقنية التي لا يجب أن تتسرب إلى Domain أو Application.
+   أمثلة حالية:
+   - HrDbContext.
+   - EF Core configurations.
+   - EmployeeRepository و EmploymentContractRepository و payroll core repositories و UserRepository.
+   - JwtTokenGenerator.
+   - Pbkdf2PasswordHasher.
+   - DatabaseInitializer.
+   - ربط الخدمات عبر DependencyInjection.
+
+4. API
+   يحتوي طبقة العرض البرمجية REST API.
+   أمثلة حالية:
+   - EmployeesController.
+   - EmploymentContractsController.
+   - PayrollGroupsController و SalaryComponentsController و EmployeeSalaryPackagesController.
+   - AuthController.
+   - PayrollController.
+   - GlobalExceptionHandler.
+   - Contracts للطلبات.
+   - JWT authentication و role-based authorization.
+   - Swagger في بيئة التطوير.
+
+
+الوحدات الحالية
+----------------
+1. وحدة الموظفين
+   المسار الأساسي: backend/Application/Employees و backend/Domain/Employees و backend/API/Controllers/EmployeesController.cs
+
+   الوظائف المتاحة:
+   - إنشاء موظف جديد.
+   - تحديث بيانات الموظف.
+   - تغيير حالة الموظف.
+   - جلب موظف بالمعرف.
+   - جلب قائمة موظفين مع pagination و filtering.
+
+   بيانات الامتثال السعودية المحفوظة:
+   - نوع ورقم الهوية، مثل National ID أو Iqama.
+   - الاسم العربي والإنجليزي.
+   - أهلية GOSI.
+   - حالة الجنسية السعودية.
+   - بيانات البنك و IBAN لتجهيز WPS مستقبلا.
+
+2. وحدة عقود العمل
+   المسار الأساسي: backend/Application/EmploymentContracts و backend/Domain/EmploymentContracts و backend/API/Controllers/EmploymentContractsController.cs
+
+   الوظائف المتاحة:
+   - إنشاء عقد عمل لموظف موجود.
+   - تحديث بيانات العقد.
+   - تعطيل العقد.
+   - جلب عقد بالمعرف.
+   - جلب قائمة عقود مع pagination و filtering.
+
+   ملاحظات:
+   - تدعم العقود الراتب الأساسي والبدلات ومراجع Department و Branch و JobTitle الاختيارية.
+   - يبقى EmployeeId ثابتا بعد إنشاء العقد ولا يمكن تغييره عبر التحديث.
+   - يتم منع تداخل فترات العقود النشطة للموظف نفسه بقاعدة محافظة تعتمد شمول تاريخ البداية والنهاية.
+   - عقود FixedTerm و Temporary تتطلب EndDate، وعقود Indefinite يجب ألا تحتوي على EndDate.
+   - العقود النشطة يجب أن تشير إلى Department و Branch و JobTitle نشطة عند توفير هذه المراجع.
+   - لم يتم تنفيذ EOSB أو Qiwa sync أو approval engine أو payroll linkage أو payroll generation في هذه الشريحة.
+
+3. وحدة المصادقة والصلاحيات
+   المسار الأساسي: backend/Application/Auth و backend/API/Controllers/AuthController.cs
+
+   الوظائف المتاحة:
+   - تسجيل الدخول عبر email أو username.
+   - إنشاء مستخدم بواسطة Admin.
+   - جلب بيانات المستخدم الحالي.
+   - توليد JWT.
+   - تشفير كلمات المرور باستخدام PBKDF2.
+
+   الأدوار والسياسات:
+   - Admin.
+   - HR.
+   - Employee.
+   - AnyAuthenticatedUser.
+   - AdminOnly.
+   - HrOrAdmin.
+
+4. وحدة الرواتب
+   المسار الأساسي: backend/Domain/Payroll و backend/Application/Payroll و backend/API/Controllers/PayrollController.cs
+   ومسارات الأساس: backend/API/Controllers/PayrollGroupsController.cs و backend/API/Controllers/SalaryComponentsController.cs و backend/API/Controllers/EmployeeSalaryPackagesController.cs
+
+   الوظائف المتاحة حاليا:
+   - حساب GOSI عبر POST /api/payroll/gosi/calculate.
+   - إنشاء وتحديث وتعطيل وجلب وقائمة مجموعات الرواتب.
+   - إنشاء وتحديث وتعطيل وجلب وقائمة مكونات الراتب.
+   - إنشاء وتحديث وتعطيل وجلب وقائمة باقات رواتب الموظفين.
+
+   ملاحظات:
+   - PayrollGroup يحدد تجميعا منطقيا لمعالجة الرواتب لاحقا.
+   - SalaryComponent يحدد مكونات الاستحقاق والاستقطاع مثل الراتب الأساسي وبدل السكن وبدل النقل وبدل طبيعة العمل والبدلات الأخرى والاستقطاعات اللاحقة.
+   - EmployeeSalaryPackage يربط مكونات راتب نشطة ومبالغها بموظف ضمن فترة سريان محددة.
+   - باقات الرواتب النشطة تمنع تداخل الفترات للموظف نفسه بقاعدة محافظة تشمل تاريخ البداية والنهاية.
+   - الحساب يستخدم الراتب الأساسي وبدل السكن والبدلات الأخرى.
+   - يراعي أهلية GOSI والجنسية السعودية.
+   - يطبق حدود الأجر الخاضع للاشتراك ويحسب استقطاعات الموظف ومساهمات صاحب العمل.
+   - لم يتم تنفيذ PayrollRun أو payslips أو WPS أو EOSB أو bank export أو Qiwa sync أو Mudad integration.
+
+
+واجهات API الحالية
+-------------------
+Auth:
+- POST /api/auth/login
+- POST /api/auth/register
+- GET /api/auth/me
+
+Employees:
+- GET /api/employees
+- GET /api/employees/{id}
+- POST /api/employees
+- PUT /api/employees/{id}
+- PUT /api/employees/{id}/status
+
+Employment Contracts:
+- GET /api/employment-contracts
+- GET /api/employment-contracts/{id}
+- POST /api/employment-contracts
+- PUT /api/employment-contracts/{id}
+- DELETE /api/employment-contracts/{id}
+
+Payroll:
+- POST /api/payroll/gosi/calculate
+- GET /api/payroll/groups
+- GET /api/payroll/groups/{id}
+- POST /api/payroll/groups
+- PUT /api/payroll/groups/{id}
+- DELETE /api/payroll/groups/{id}
+- GET /api/payroll/salary-components
+- GET /api/payroll/salary-components/{id}
+- POST /api/payroll/salary-components
+- PUT /api/payroll/salary-components/{id}
+- DELETE /api/payroll/salary-components/{id}
+- GET /api/payroll/employee-salary-packages
+- GET /api/payroll/employee-salary-packages/{id}
+- POST /api/payroll/employee-salary-packages
+- PUT /api/payroll/employee-salary-packages/{id}
+- DELETE /api/payroll/employee-salary-packages/{id}
+
+Root:
+- GET /
+
+
+قاعدة البيانات
+---------------
+يستخدم النظام EF Core مع SQL Server عبر HrDbContext.
+
+الجداول/المجموعات الحالية:
+- Employees.
+- EmploymentContracts.
+- PayrollGroups.
+- SalaryComponents.
+- EmployeeSalaryPackages.
+- EmployeeSalaryPackageComponents.
+- Departments.
+- Branches.
+- JobTitles.
+- Users.
+
+يوجد تطبيق مركزي للتدقيق الزمني:
+- CreatedAt عند الإضافة.
+- ModifiedAt عند التعديل.
+
+توجد migrations حالية:
+- InitialEmployeeModule.
+- AddAuthModule.
+- AddOrganizationMasterDataTables.
+- AddEmployeeOrganizationReferences.
+- AddEmploymentContractFoundation.
+- AddPayrollCoreFoundation.
+
+
+قواعد العمل المهمة
+-------------------
+- لا يجب أن تعتمد Domain على Application أو Infrastructure أو API.
+- لا يجب أن تعتمد Application على Infrastructure أو API.
+- Controllers يجب أن تبقى خفيفة وتفوض العمل إلى MediatR handlers.
+- DTOs وعقود API لا يجب أن تكشف EF entities.
+- القوائم يجب أن تدعم pagination.
+- أخطاء التحقق والاستثناءات يجب أن ترجع بصيغة ProblemDetails.
+- أي تطوير في الموظفين أو الرواتب يجب أن يحافظ على نقاط الامتثال السعودية مثل الهوية، GOSI، و WPS-ready bank details.
+
+
+طريقة تحديث هذا الملف
+----------------------
+عند تنفيذ أي تعديل لاحق في الكود:
+1. حدّث قسم "آخر تحديث".
+2. أضف إدخالا جديدا أعلى "سجل التعديلات".
+3. اكتب التاريخ والوقت بصيغة yyyy-MM-dd HH:mm:ss +03:00.
+4. اكتب ملخص التعديل والملفات المتأثرة.
+5. اكتب طريقة التحقق.
+
+مثال إدخال:
+[2026-05-03 14:10:00 +03:00]
+النوع: تعديل كود
+الملخص: إضافة endpoint جديد لقائمة الإدارات.
+المناطق المتأثرة: API, Application, Infrastructure.
+الملفات المتأثرة: backend/API/Controllers/DepartmentsController.cs
+التحقق: dotnet build backend/SMIT.HRSystem.sln --no-restore -v minimal; docker compose up -d --build; التحقق من الصفحة الرئيسية وSwagger وتسجيل دخول admin وحساب GOSI وإنشاء موظف وجلب قائمة الموظفين.
+
+
+سجل التعديلات
+--------------
+[2026-07-14 17:00:00 +03:00]
+النوع: تحصين أمني وتصحيح تسابق بيانات وتحسين أداء
+الملخص: إزالة مفتاح توقيع JWT وكلمة مرور admin المزروعة من appsettings.json وappsettings.Development.json، واستبدالها بملف appsettings.Local.json غير متتبع بـ git (مع قالب appsettings.Local.json.example متتبع)، مع فحص عند الإقلاع يوقف التشغيل إذا كان مفتاح التوقيع مفقودا أو أقصر من 32 حرفا؛ أصبح DatabaseInitializer يتخطى إنشاء admin مع تحذير في السجل بدلا من تجزئة كلمة مرور فارغة. إضافة Rate Limiter بنافذة ثابتة (10 طلبات كل دقيقة لكل IP، ويرجع 429 عند التجاوز) على POST /api/auth/login لإبطاء تخمين كلمات المرور. إغلاق ثغرة تسابق (race condition) في تداخل طلبات الإجازات وحزم الرواتب بإضافة IUnitOfWork.ExecuteInTransactionAsync بعزل Serializable، ولف فحص التداخل مع الإضافة داخل معاملة واحدة في CreateLeaveRequestCommand وCreateEmployeeSalaryPackageCommand بحيث لا يمر طلبان متزامنان من نفس الفحص معا. استبدال فحوصات الوجود التي كانت تحمّل كل سطور PayrollRun وWPS وBankExport فقط لإرجاع 404 بدوال ExistsByIdAsync خفيفة في IPayrollRunRepository وIWpsFileRepository وIBankExportBatchRepository. استبدال حلقة جلب بيانات الموظف لكل قسيمة راتب على حدة (N+1) في توليد ملف WPS باستدعاء واحد مجمّع عبر IEmployeeRepository.GetByIdsReadOnlyAsync. إضافة حد أدنى بحرفين لحقل البحث في قائمة الموظفين لمنع فحص الجدول بالكامل عند كلمات بحث قصيرة جدا. تحديث docker-compose.yml بحيث يأخذ الـ API داخل الحاوية مفتاح JWT وكلمة مرور admin من متغيرات بيئة بقيم افتراضية للتطوير فقط بدلا من قيمة واحدة مزروعة.
+المناطق المتأثرة: API, Application, Infrastructure, docs.
+الملفات المتأثرة: backend/API/Program.cs, backend/API/appsettings.json, backend/API/appsettings.Development.json, backend/API/appsettings.Local.json.example, backend/API/Controllers/AuthController.cs, backend/API/RateLimiting/RateLimiterPolicies.cs, backend/Infrastructure/Authentication/SeedOptions.cs, backend/Infrastructure/Authentication/DatabaseInitializer.cs, backend/Infrastructure/Persistence/HrDbContext.cs, backend/Application/Abstractions/Persistence/IUnitOfWork.cs, backend/Application/Leave/LeaveRequests/Commands/CreateLeaveRequest/CreateLeaveRequestCommand.cs, backend/Application/Payroll/EmployeeSalaryPackages/Commands/CreateEmployeeSalaryPackage/CreateEmployeeSalaryPackageCommand.cs, backend/Application/Abstractions/Persistence/IPayrollRunRepository.cs, backend/Infrastructure/Persistence/Repositories/PayrollRunRepository.cs, backend/Application/Abstractions/Persistence/IWpsFileRepository.cs, backend/Infrastructure/Persistence/Repositories/WpsFileRepository.cs, backend/Application/Abstractions/Persistence/IBankExportBatchRepository.cs, backend/Infrastructure/Persistence/Repositories/BankExportBatchRepository.cs, backend/Application/Payroll/PayrollRuns/Queries/GetPayrollRunEmployees/GetPayrollRunEmployeesQuery.cs, backend/Application/Payroll/PayrollRuns/Queries/GetPayrollRunLines/GetPayrollRunLinesQuery.cs, backend/Application/Payroll/Wps/Queries/GetWpsFileLines/GetWpsFileLinesQuery.cs, backend/Application/Payroll/BankExports/Queries/GetBankExportLines/GetBankExportLinesQuery.cs, backend/Application/Abstractions/Persistence/IEmployeeRepository.cs, backend/Infrastructure/Persistence/Repositories/EmployeeRepository.cs, backend/Application/Payroll/Wps/Commands/GenerateWpsFile/GenerateWpsFileCommand.cs, backend/Application/Employees/Queries/GetEmployees/GetEmployeesQuery.cs, docker-compose.yml, docs/system-overview-and-change-log.en.txt, docs/system-overview-and-change-log.txt
+التحقق: نجح dotnet build backend/SMIT.HRSystem.sln -nologo -clp:ErrorsOnly بدون أخطاء بعد إيقاف عملية API القديمة التي كانت تقفل الملفات؛ أعيد تشغيل الـ API في وضع Development على نفس حاوية SQL Server الموجودة (smit-hr-sqlserver على المنفذ 14333) باستخدام appsettings.Local.json بسلسلة اتصال صحيحة؛ تم التحقق حيا من نجاح تسجيل دخول admin وGET /api/employees وPOST /api/payroll/gosi/calculate ومن أن بروكسي Vite للواجهة على المنفذ 5173 ما زال يعمل؛ تم التحقق حيا من عمل Rate Limiter الجديد (10 محاولات سريعة ترجع 401 ثم 429 بعدها، وتُعاد الإتاحة بعد نحو دقيقة)؛ تم التحقق حيا من الحد الأدنى الجديد لطول البحث (بحث بحرف واحد يرجع 400، وبحرفين يرجع 200). أما إصلاح التسابق بمعاملة Serializable لتداخل الإجازات وحزم الرواتب وإصلاح الجلب المجمّع لموظفي WPS فتم التحقق منهما بمراجعة الكود وبناء الحل الكامل فقط؛ لم يُنفَّذ اختبار تسابق حي بطلبين متزامنين ولا دورة كاملة من إنشاء تشغيل رواتب حتى توليد WPS في هذه الجلسة لأنهما يحتاجان بيانات تجهيزية إضافية (فترات رواتب، تشغيلات منجزة، قسائم رواتب) غير موجودة حاليا في قاعدة بيانات التطوير.
+
+[2026-07-12 12:27:41 +03:00]
+النوع: تنظيف backend
+الملخص: إكمال Cleanup Phase A بإزالة ملفات EmployeeModule القديمة والمعزولة ومجلد Employee التجريبي من الجذر، وبقايا WeatherForecast scaffold، ونسخة JwtOptions غير المستخدمة في API، وملفات marker الفارغة. تمت إزالة قواعد Compile Remove القديمة من ملفات المشاريع النشطة. لم يتم تغيير Employees النشط أو Payroll أو WPS أو Bank Export أو تاريخ EF migrations أو عقود API أو أي سلوك business runtime.
+المناطق المتأثرة: Domain, Application, Infrastructure, API, docs.
+الملفات المتأثرة: backend/Domain/Employee/*, backend/Application/Employee/*, backend/Infrastructure/Employee/*, backend/API/EmployeeModule/*, backend/API/Contracts/EmployeeModule/*, Employee/*, backend/API/WeatherForecast.cs, backend/API/Controllers/WeatherForecastController.cs, backend/API/Options/JwtOptions.cs, backend/Domain/Class1.cs, backend/Application/Class1.cs, backend/Infrastructure/Class1.cs, backend/Domain/SMIT.HR.Domain.csproj, backend/Application/SMIT.HR.Application.csproj, backend/Infrastructure/SMIT.HR.Infrastructure.csproj, backend/API/SMIT.HR.API.csproj, docs/system-overview-and-change-log.en.txt, docs/system-overview-and-change-log.txt
+التحقق: نجح dotnet build backend/SMIT.HRSystem.sln --no-restore -v minimal -m:1 بدون أخطاء ومع تحذيرات MSB3101 المحلية الثلاثة المعروفة فقط؛ وتم التأكد بالبحث أن مراجع EmployeeModule المتبقية محصورة في ملفات EF migrations التاريخية.
+
+[2026-07-09 09:28:22 +03:00]
+النوع: أساس ملفات WPS/Mudad
+الملخص: إكمال Phase 9 بإضافة أساس داخلي لملف WPS وسطور ملف WPS مبنية من PayrollRun النهائي وPayslip snapshots المولدة، مع بيانات batch/export metadata، ونسخ ثابتة من هوية الموظف وبيانات البنك، والإجماليات، وسلوك idempotent عند التكرار، والتحقق من أن التشغيل نهائي وأن payslips موجودة وأن صافي الراتب غير سالب وأن بيانات البنك/IBAN موجودة. هذه المرحلة تضيف بيانات جاهزية التصدير فقط بدون رفع Mudad مباشر، أو تنفيذ تحويلات بنكية، أو accounting export، أو تكامل Qiwa، أو إعادة حساب الرواتب، أو توليد PDF للـ payslip.
+المناطق المتأثرة: Domain, Application, Infrastructure, API, database, docs.
+الملفات المتأثرة: backend/Domain/Payroll/Enums/WpsFileStatus.cs, backend/Domain/Payroll/Wps/*, backend/Application/Abstractions/Persistence/IWpsFileRepository.cs, backend/Application/Payroll/Dtos/WpsFile*.cs, backend/Application/Payroll/Common/PayrollRunFilters.cs, backend/Application/Payroll/Common/PayrollRunMappings.cs, backend/Application/Payroll/Wps/*, backend/API/Contracts/Payroll/Wps/*, backend/API/Controllers/WpsFilesController.cs, backend/Infrastructure/Persistence/HrDbContext.cs, backend/Infrastructure/Persistence/Configurations/WpsFileConfiguration.cs, backend/Infrastructure/Persistence/Configurations/WpsFileLineConfiguration.cs, backend/Infrastructure/Persistence/Repositories/WpsFileRepository.cs, backend/Infrastructure/DependencyInjection.cs, backend/Infrastructure/Persistence/Migrations/20260708112030_AddWpsFileFoundation.cs, backend/Infrastructure/Persistence/Migrations/20260708112030_AddWpsFileFoundation.Designer.cs, backend/Infrastructure/Persistence/Migrations/HrDbContextModelSnapshot.cs, docs/system-overview-and-change-log.en.txt, docs/system-overview-and-change-log.txt
+التحقق: dotnet build backend/SMIT.HRSystem.sln --no-restore -v minimal -m:1 نجح بدون أخطاء ومع تحذيرات MSBuild cache المحلية الثلاثة المعروفة؛ تم تطبيق migration 20260708112030_AddWpsFileFoundation على قاعدة Development؛ نجحت smoke tests مصادق عليها لـ root وSwagger وadmin login وتوليد WPS من PayrollRun نهائي مع payslips، وجلب ملف WPS، وقائمة ملفات WPS، وجلب سطور WPS، والتحقق من عدد الموظفين والإجمالي، ورفض PayrollRun غير النهائي، وإرجاع الملف الحالي عند التوليد المكرر بسلوك idempotent، وفشل بيانات البنك/IBAN الناقصة برسالة 409 واضحة.
+
+[2026-07-08 13:42:33 +03:00]
+النوع: Finalization وأساس Payslip
+الملخص: إكمال Phase 8 بإضافة إجراء Finalize آمن لـ PayrollRun، وPayslip snapshots غير معتمدة على SalaryComponent mutable، وPayslip line snapshots، وتوليد payslips بشكل idempotent من payroll runs المحسوبة أو النهائية، وواجهات قراءة payslip بدون PDF generation أو WPS أو bank export أو accounting export أو Qiwa أو Mudad integration.
+المناطق المتأثرة: Domain, Application, Infrastructure, API, database, docs.
+الملفات المتأثرة: backend/Domain/Payroll/Enums/PayslipStatus.cs, backend/Domain/Payroll/Payslips/*, backend/Application/Abstractions/Persistence/IPayslipRepository.cs, backend/Application/Payroll/Dtos/Payslip*.cs, backend/Application/Payroll/Common/PayrollRunFilters.cs, backend/Application/Payroll/Common/PayrollRunMappings.cs, backend/Application/Payroll/PayrollRuns/Commands/FinalizePayrollRun/*, backend/Application/Payroll/Payslips/*, backend/API/Contracts/Payroll/Payslips/GetPayslipsRequest.cs, backend/API/Controllers/PayrollRunsController.cs, backend/API/Controllers/PayslipsController.cs, backend/Infrastructure/Persistence/HrDbContext.cs, backend/Infrastructure/Persistence/Configurations/PayslipConfiguration.cs, backend/Infrastructure/Persistence/Configurations/PayslipLineConfiguration.cs, backend/Infrastructure/Persistence/Repositories/PayslipRepository.cs, backend/Infrastructure/DependencyInjection.cs, backend/Infrastructure/Persistence/Migrations/20260708103922_AddPayrollPayslipFoundation.cs, backend/Infrastructure/Persistence/Migrations/20260708103922_AddPayrollPayslipFoundation.Designer.cs, backend/Infrastructure/Persistence/Migrations/HrDbContextModelSnapshot.cs, docs/system-overview-and-change-log.en.txt, docs/system-overview-and-change-log.txt
+التحقق: نجح dotnet build backend/SMIT.HRSystem.sln --no-restore -v minimal -m:1 بدون أخطاء ومع تحذيرات MSBuild cache المحلية المعروفة فقط؛ وتم تطبيق migration 20260708103922_AddPayrollPayslipFoundation على قاعدة Development؛ ونجحت smoke tests المصادقة لحساب PayrollRun، ورفض finalize قبل الحساب، وfinalize بعد الحساب، وتوليد payslips، وجلب payslip، وقائمة payslips حسب payroll run، وقائمة payslips حسب الموظف، والتحقق من payslip line snapshots، ورفض إعادة حساب run نهائي، وتكرار توليد payslips بنتيجة idempotent.
+
+[2026-07-08 13:22:23 +03:00]
+النوع: تقوية حساب الرواتب
+الملخص: إكمال Phase 7 عبر تقوية تحقق مصادر PayrollRun لضمان استخدام باقات راتب نشطة وحتمية، ورسائل أوضح عند غياب BasicSalary أو تكراره، وفشل واضح عند مكونات راتب غير موجودة أو غير نشطة، مع بقاء مبالغ الخصم موجبة في الإعداد واستخدام signed snapshot semantics، وإضافة ملاحظة جاهزية GOSI من المساعد الحالي دون إضافة خطوط أثر مالي لـ GOSI.
+المناطق المتأثرة: Application, Infrastructure, docs.
+الملفات المتأثرة: backend/Application/Payroll/Common/PayrollRunCalculationSource.cs, backend/Application/Payroll/PayrollRuns/Commands/CalculatePayrollRun/CalculatePayrollRunCommand.cs, backend/Application/Payroll/EmployeeSalaryPackages/Commands/CreateEmployeeSalaryPackage/CreateEmployeeSalaryPackageCommand.cs, backend/Application/Payroll/EmployeeSalaryPackages/Commands/UpdateEmployeeSalaryPackage/UpdateEmployeeSalaryPackageCommand.cs, backend/Infrastructure/Persistence/Repositories/PayrollRunCalculationSourceRepository.cs, docs/system-overview-and-change-log.en.txt, docs/system-overview-and-change-log.txt
+التحقق: نجح dotnet build backend/SMIT.HRSystem.sln --no-restore -v minimal -m:1 بدون أخطاء ومع تحذيرات MSBuild cache المحلية المعروفة فقط؛ وأكد dotnet ef migrations has-pending-model-changes عدم وجود تغييرات model لذلك لا توجد migration مطلوبة؛ وتم التحقق من API في Development عبر root وSwagger وتسجيل دخول admin؛ ونجحت smoke tests المصادقة لحساب راتب مع BasicSalary وبدلات وخصم، والتحقق من gross/deductions/net، ودلالات earning/deduction في line snapshots، وملاحظة جاهزية GOSI، وفشل عدم وجود باقة راتب نشطة، وفشل غياب BasicSalary، وفشل تكرار BasicSalary، وحماية تعطيل مكون راتب مستخدم، وفشل إعادة حساب run غير Draft.
+
+[2026-07-02 10:11:11 +03:00]
+النوع: تنفيذ أساس الحضور
+الملخص: إغلاق Phase 4 بتوثيق شريحة Attendance foundation: الورديات، جداول العمل مع أيام الراحة، سجلات الحضور، مبررات الحضور، enums للمصدر والحالة، وبيانات جاهزية overtime بدون تكامل أجهزة بصمة، أو geo-fencing، أو إدارة إجازات، أو PayrollRun، أو أثر على حساب الرواتب، أو منطق تنفيذ موافقات.
+المناطق المتأثرة: Domain, Application, Infrastructure, API, database, docs.
+الملفات المتأثرة: backend/Domain/Attendance/*, backend/Application/Attendance/*, backend/Application/Abstractions/Persistence/IShiftRepository.cs, backend/Application/Abstractions/Persistence/IWorkScheduleRepository.cs, backend/Application/Abstractions/Persistence/IAttendanceRecordRepository.cs, backend/Application/Abstractions/Persistence/IAttendanceJustificationRepository.cs, backend/API/Contracts/Attendance/*, backend/API/Controllers/AttendanceShiftsController.cs, backend/API/Controllers/AttendanceWorkSchedulesController.cs, backend/API/Controllers/AttendanceRecordsController.cs, backend/API/Controllers/AttendanceJustificationsController.cs, backend/Infrastructure/Persistence/Configurations/ShiftConfiguration.cs, backend/Infrastructure/Persistence/Configurations/WorkScheduleConfiguration.cs, backend/Infrastructure/Persistence/Configurations/WorkScheduleRestDayConfiguration.cs, backend/Infrastructure/Persistence/Configurations/AttendanceRecordConfiguration.cs, backend/Infrastructure/Persistence/Configurations/AttendanceJustificationConfiguration.cs, backend/Infrastructure/Persistence/Repositories/ShiftRepository.cs, backend/Infrastructure/Persistence/Repositories/WorkScheduleRepository.cs, backend/Infrastructure/Persistence/Repositories/AttendanceRecordRepository.cs, backend/Infrastructure/Persistence/Repositories/AttendanceJustificationRepository.cs, backend/Infrastructure/Persistence/HrDbContext.cs, backend/Infrastructure/DependencyInjection.cs, backend/Infrastructure/Persistence/Migrations/20260702052644_AddAttendanceFoundation.cs, backend/Infrastructure/Persistence/Migrations/20260702052644_AddAttendanceFoundation.Designer.cs, backend/Infrastructure/Persistence/Migrations/HrDbContextModelSnapshot.cs, docs/system-overview-and-change-log.en.txt, docs/system-overview-and-change-log.txt
+التحقق: dotnet build backend/SMIT.HRSystem.sln --no-restore -v minimal -m:1 نجح مع 0 أخطاء و3 تحذيرات محلية خاصة بملفات MSBuild cache; تم تطبيق migration 20260702052644_AddAttendanceFoundation على قاعدة Docker SQL التطويرية; نجحت smoke tests مصادق عليها لإنشاء وجلب وسرد shift، وإنشاء وجلب وسرد work schedule، وإنشاء وجلب وسرد attendance record، ورفض checkout قبل checkin برمز 400، ورفض employee غير موجود برمز 404، وإنشاء وجلب وسرد justification.
+
+[2026-07-02 08:16:16 +03:00]
+النوع: تنفيذ أساس سير الموافقات
+الملخص: إغلاق Phase 3 بتوثيق شريحة manager hierarchy وapproval foundation: تحقق آمن من تعيين المدير، وتعريفات مسارات موافقة بخطوات مرتبة، وenums قابلة لإعادة الاستخدام لحالة سير العمل، وتخزين ApprovalStepHistory كأثر تاريخي سلبي فقط بدون محرك تنفيذ طلبات أو موافقات خاصة بوحدة معينة.
+المناطق المتأثرة: Domain, Application, Infrastructure, API, database, docs.
+الملفات المتأثرة: backend/Domain/Approvals/*, backend/Application/Approvals/*, backend/Application/Employees/Commands/AssignEmployeeManager/*, backend/API/Contracts/Approvals/*, backend/API/Contracts/Employees/AssignEmployeeManagerRequest.cs, backend/API/Controllers/ApprovalWorkflowDefinitionsController.cs, backend/API/Controllers/EmployeesController.cs, backend/Domain/Employees/Employee.cs, backend/Application/Abstractions/Persistence/IEmployeeRepository.cs, backend/Infrastructure/Persistence/Repositories/EmployeeRepository.cs, backend/Infrastructure/Persistence/Configurations/ApprovalWorkflowDefinitionConfiguration.cs, backend/Infrastructure/Persistence/Configurations/ApprovalWorkflowStepDefinitionConfiguration.cs, backend/Infrastructure/Persistence/Configurations/ApprovalStepHistoryConfiguration.cs, backend/Infrastructure/Persistence/Repositories/ApprovalWorkflowDefinitionRepository.cs, backend/Infrastructure/Persistence/HrDbContext.cs, backend/Infrastructure/DependencyInjection.cs, backend/Infrastructure/Persistence/Migrations/20260701081401_AddOrganizationHierarchyAndApprovalFoundation.cs, backend/Infrastructure/Persistence/Migrations/20260701081401_AddOrganizationHierarchyAndApprovalFoundation.Designer.cs, backend/Infrastructure/Persistence/Migrations/HrDbContextModelSnapshot.cs, docs/system-overview-and-change-log.en.txt, docs/system-overview-and-change-log.txt
+التحقق: dotnet build backend/SMIT.HRSystem.sln --no-restore -v minimal -m:1 نجح مع 0 أخطاء و3 تحذيرات محلية خاصة بملفات MSBuild cache; تم تطبيق migration 20260701081401_AddOrganizationHierarchyAndApprovalFoundation على قاعدة Docker SQL التطويرية; نجحت smoke tests مصادق عليها لتعيين مدير صحيح، ورفض self-manager، ورفض مدير غير موجود، والحفاظ على توافق create/update للموظفين، وإنشاء وجلب وسرد workflow definition، ورفض step order غير صالح، ورفض workflow يتطلب موافقات بدون خطوات، وتعطيل workflow definition.
+
+[2026-07-01 08:23:48 +03:00]
+النوع: تنفيذ Core HR
+الملخص: تنفيذ Phase 2 بإضافة بيانات مستندات الموظف وبيانات جاهزية دورة حياة الموظف المرتبطة بأمان مع Employee، مع واجهات CRUD/list/detail للمستندات وواجهات get/upsert لبيانات lifecycle بدون تغيير عقود Employee أو payroll أو auth الحالية.
+المناطق المتأثرة: Domain, Application, Infrastructure, API, database, docs.
+الملفات المتأثرة: backend/Domain/Employees/Documents/*, backend/Domain/Employees/Lifecycle/*, backend/Application/Employees/Documents/*, backend/Application/Employees/Lifecycle/*, backend/Application/Employees/Common/EmployeeDocument*, backend/Application/Employees/Common/EmployeeLifecycleMetadataMappings.cs, backend/Application/Employees/Dtos/EmployeeDocumentDto.cs, backend/Application/Employees/Dtos/EmployeeLifecycleMetadataDto.cs, backend/Application/Abstractions/Persistence/IEmployeeDocumentRepository.cs, backend/Application/Abstractions/Persistence/IEmployeeLifecycleMetadataRepository.cs, backend/API/Contracts/EmployeeDocuments/*, backend/API/Contracts/EmployeeLifecycle/*, backend/API/Controllers/EmployeeDocumentsController.cs, backend/API/Controllers/EmployeeLifecycleMetadataController.cs, backend/Infrastructure/Persistence/Configurations/EmployeeDocumentConfiguration.cs, backend/Infrastructure/Persistence/Configurations/EmployeeLifecycleMetadataConfiguration.cs, backend/Infrastructure/Persistence/Repositories/EmployeeDocumentRepository.cs, backend/Infrastructure/Persistence/Repositories/EmployeeLifecycleMetadataRepository.cs, backend/Infrastructure/Persistence/HrDbContext.cs, backend/Infrastructure/DependencyInjection.cs, backend/Infrastructure/Persistence/Migrations/20260630123807_AddEmployeeDocumentsAndLifecycleMetadata.cs, backend/Infrastructure/Persistence/Migrations/20260630123807_AddEmployeeDocumentsAndLifecycleMetadata.Designer.cs, backend/Infrastructure/Persistence/Migrations/HrDbContextModelSnapshot.cs, docs/system-overview-and-change-log.en.txt, docs/system-overview-and-change-log.txt
+التحقق: dotnet build backend/SMIT.HRSystem.sln --no-restore -v minimal -m:1 نجح مع 0 أخطاء و3 تحذيرات محلية خاصة بملفات MSBuild cache; تم تطبيق migration 20260630123807_AddEmployeeDocumentsAndLifecycleMetadata على قاعدة Docker SQL التطويرية; نجحت smoke tests مصادق عليها لإنشاء مستند موظف وجلبه بالقائمة والتفصيل والتحقق من أن تاريخ انتهاء قبل تاريخ الإصدار يرجع 400; كما نجح تحقق lifecycle upsert/get.
+
+[2026-06-30 14:49:57 +03:00]
+النوع: تحسين نظافة الخلفية
+الملخص: تنفيذ Phase 1 لعزل آثار EmployeeModule القديمة عن التجميع في طبقات Domain وApplication وInfrastructure، وعزل ملفات WeatherForecast ذات أسماء scaffold داخل API لأنها تحتوي فقط marker types غير مستخدمة، بدون حذف ملفات تاريخية أو تغيير سلوك وحدات Employees وOrganization وEmploymentContracts وPayroll وAuth/RBAC النشطة.
+المناطق المتأثرة: Domain, Application, Infrastructure, API, docs.
+الملفات المتأثرة: backend/Domain/SMIT.HR.Domain.csproj, backend/Application/SMIT.HR.Application.csproj, backend/Infrastructure/SMIT.HR.Infrastructure.csproj, backend/API/SMIT.HR.API.csproj, docs/system-overview-and-change-log.en.txt, docs/system-overview-and-change-log.txt
+التحقق: dotnet build backend/SMIT.HRSystem.sln --no-restore -v minimal -m:1 نجح مع 0 أخطاء و3 تحذيرات محلية خاصة بملفات MSBuild cache; لا توجد migration مطلوبة; لا توجد smoke tests لأن التغيير يقتصر على compile/include hygiene.
+
+[2026-06-29 15:48:47 +03:00]
+النوع: تحسين واجهة أمامية
+الملخص: تحديث ألوان واجهة React لاستخدام ألوان الهوية الرسمية المستخرجة من ملفات الشعار ودليل الهوية، باستبدال اللون الأخضر السابق بالأزرق الرسمي والبرتقالي المساند وتحسين ألوان الأزرار والتبويبات والرسوم البيانية وبطاقات التقارير.
+المناطق المتأثرة: frontend, docs.
+الملفات المتأثرة: frontend/src/main.tsx, frontend/src/components/ReportsDashboard.tsx, frontend/src/styles.css, docs/system-overview-and-change-log.en.txt, docs/system-overview-and-change-log.txt
+التحقق: npm run build; التحقق من فتح http://localhost:5173/ بنجاح؛ تسجيل دخول admin عبر Vite API proxy نجح.
+
+[2026-06-28 14:32:55 +03:00]
+النوع: تنفيذ واجهة أمامية
+الملخص: إضافة شاشة رئيسية بعد تسجيل الدخول تحتوي على تبويب تقارير بمؤشرات الموظفين، جاهزية GOSI، توزيع الإدارات، تقدير كتلة الرواتب، ورسوم بيانية للامتثال والأجر وحالة القوى العاملة، مع إبقاء شاشة العمليات الحالية كتويب مستقل.
+المناطق المتأثرة: frontend, docs.
+الملفات المتأثرة: frontend/src/main.tsx, frontend/src/components/ReportsDashboard.tsx, frontend/src/types.ts, frontend/src/styles.css, docs/system-overview-and-change-log.en.txt, docs/system-overview-and-change-log.txt
+التحقق: npm run build; التحقق من فتح http://localhost:5173/ بنجاح؛ تسجيل دخول admin عبر Vite API proxy نجح.
+
+[2026-06-04 11:58:12 +03:00]
+النوع: تعديل كود
+الملخص: تنفيذ Phase 5B-1 بإضافة أساس Payroll Core الأدنى لمجموعات الرواتب ومكونات الراتب وباقات رواتب الموظفين بدون تنفيذ PayrollRun أو payslips أو WPS أو EOSB أو bank export أو Qiwa أو Mudad integration.
+المناطق المتأثرة: Domain, Application, Infrastructure, API, database, docs.
+الملفات المتأثرة: backend/Domain/Payroll/PayrollGroup.cs, backend/Domain/Payroll/SalaryComponent.cs, backend/Domain/Payroll/EmployeeSalaryPackage.cs, backend/Domain/Payroll/EmployeeSalaryPackageComponent.cs, backend/Domain/Payroll/Enums/*, backend/Application/Payroll/PayrollGroups/*, backend/Application/Payroll/SalaryComponents/*, backend/Application/Payroll/EmployeeSalaryPackages/*, backend/Application/Payroll/Common/PayrollCoreFilter.cs, backend/Application/Payroll/Common/PayrollCoreMappings.cs, backend/Application/Payroll/Common/EmployeeSalaryPackageComponentInput.cs, backend/Application/Payroll/Dtos/*, backend/Application/Abstractions/Persistence/IPayrollGroupRepository.cs, backend/Application/Abstractions/Persistence/ISalaryComponentRepository.cs, backend/Application/Abstractions/Persistence/IEmployeeSalaryPackageRepository.cs, backend/API/Contracts/Payroll/PayrollGroups/*, backend/API/Contracts/Payroll/SalaryComponents/*, backend/API/Contracts/Payroll/EmployeeSalaryPackages/*, backend/API/Controllers/PayrollGroupsController.cs, backend/API/Controllers/SalaryComponentsController.cs, backend/API/Controllers/EmployeeSalaryPackagesController.cs, backend/Infrastructure/Persistence/Configurations/PayrollGroupConfiguration.cs, backend/Infrastructure/Persistence/Configurations/SalaryComponentConfiguration.cs, backend/Infrastructure/Persistence/Configurations/EmployeeSalaryPackageConfiguration.cs, backend/Infrastructure/Persistence/Configurations/EmployeeSalaryPackageComponentConfiguration.cs, backend/Infrastructure/Persistence/Repositories/PayrollGroupRepository.cs, backend/Infrastructure/Persistence/Repositories/SalaryComponentRepository.cs, backend/Infrastructure/Persistence/Repositories/EmployeeSalaryPackageRepository.cs, backend/Infrastructure/Persistence/HrDbContext.cs, backend/Infrastructure/DependencyInjection.cs, backend/Infrastructure/Persistence/Migrations/20260604051315_AddPayrollCoreFoundation.cs, backend/Infrastructure/Persistence/Migrations/20260604051315_AddPayrollCoreFoundation.Designer.cs, backend/Infrastructure/Persistence/Migrations/HrDbContextModelSnapshot.cs, docs/system-overview-and-change-log.en.txt, docs/system-overview-and-change-log.txt
+التحقق: dotnet build backend/SMIT.HRSystem.sln --no-restore -v minimal -m:1 نجح مع تحذيرات محلية خاصة بملفات MSBuild cache; dotnet ef database update طبق AddPayrollCoreFoundation على SMIT_HR_Dev; تم تأكيد جداول PayrollGroups و SalaryComponents و EmployeeSalaryPackages و EmployeeSalaryPackageComponents وسجل migrations باستخدام sqlcmd; تنفيذ smoke test مصادق عليه لإنشاء وجلب payroll group و salary component و employee salary package.
+
+[2026-06-03 17:31:36 +03:00]
+النوع: تعديل كود
+الملخص: تقوية قواعد EmploymentContract قبل Payroll عبر تثبيت EmployeeId بعد الإنشاء، وإضافة تحقق من تداخل العقود النشطة، وفرض اتساق ContractType مع EndDate، واشتراط مراجع Organization نشطة للعقود النشطة.
+المناطق المتأثرة: Domain, Application, Infrastructure, docs.
+الملفات المتأثرة: backend/Domain/EmploymentContracts/EmploymentContract.cs, backend/Application/EmploymentContracts/Commands/CreateEmploymentContract/CreateEmploymentContractCommand.cs, backend/Application/EmploymentContracts/Commands/UpdateEmploymentContract/UpdateEmploymentContractCommand.cs, backend/Application/EmploymentContracts/Common/EmploymentContractReferenceValidator.cs, backend/Application/Abstractions/Persistence/IEmploymentContractRepository.cs, backend/Infrastructure/Persistence/Repositories/EmploymentContractRepository.cs, docs/system-overview-and-change-log.en.txt, docs/system-overview-and-change-log.txt
+التحقق: dotnet build backend/SMIT.HRSystem.sln --no-restore -v minimal -m:1 نجح مع تحذيرات محلية خاصة بملفات MSBuild cache; smoke tests مصادق عليها أكدت فشل FixedTerm بدون EndDate، ونجاح إنشاء FixedTerm صحيح، وفشل محاولة تغيير EmployeeId عند التحديث، وفشل إنشاء عقد نشط متداخل للموظف نفسه.
+
+[2026-06-02 16:28:06 +03:00]
+النوع: تعديل كود
+الملخص: تنفيذ Phase 5A-3 بإضافة أساس EmploymentContract الأول مع قواعد الدومين، أوامر واستعلامات CQRS، المستودع والحفظ عبر EF، واجهات REST، وشكل آمن لمراجع Organization الاختيارية بدون تنفيذ EOSB أو Qiwa sync أو payroll linkage أو approval engine.
+المناطق المتأثرة: Domain, Application, Infrastructure, API, database, docs.
+الملفات المتأثرة: backend/Domain/EmploymentContracts/EmploymentContract.cs, backend/Domain/EmploymentContracts/Enums/ContractType.cs, backend/Application/EmploymentContracts/*, backend/Application/Abstractions/Persistence/IEmploymentContractRepository.cs, backend/API/Contracts/EmploymentContracts/*, backend/API/Controllers/EmploymentContractsController.cs, backend/Infrastructure/Persistence/Configurations/EmploymentContractConfiguration.cs, backend/Infrastructure/Persistence/Repositories/EmploymentContractRepository.cs, backend/Infrastructure/Persistence/HrDbContext.cs, backend/Infrastructure/DependencyInjection.cs, backend/Infrastructure/Persistence/Migrations/20260602100039_AddEmploymentContractFoundation.cs, backend/Infrastructure/Persistence/Migrations/20260602100039_AddEmploymentContractFoundation.Designer.cs, backend/Infrastructure/Persistence/Migrations/HrDbContextModelSnapshot.cs, docs/system-overview-and-change-log.en.txt, docs/system-overview-and-change-log.txt
+التحقق: dotnet build backend/SMIT.HRSystem.sln --no-restore -v minimal -m:1 نجح مع تحذيرات محلية خاصة بملفات MSBuild cache; dotnet ef database update طبق AddEmploymentContractFoundation على SMIT_HR_Dev; تم تأكيد جدول EmploymentContracts وسجل migrations باستخدام sqlcmd; تنفيذ smoke test مصادق عليه لإنشاء عقد عمل وجلبه بالمعرف وتحديثه وجلب القائمة حسب الموظف.
+
+[2026-06-02 12:45:50 +03:00]
+النوع: تعديل كود
+الملخص: تنفيذ Phase 5A-2 بإضافة حقول DepartmentId وBranchId وJobTitleId الاختيارية داخل Employee مع إبقاء حقول DepartmentCode وDepartmentName وJobTitle النصية الحالية بدون تغيير ومستمرة الدعم.
+المناطق المتأثرة: Domain, Application, Infrastructure, API, database, docs.
+الملفات المتأثرة: backend/Domain/Employees/Employee.cs, backend/Application/Employees/Commands/CreateEmployee/CreateEmployeeCommand.cs, backend/Application/Employees/Commands/UpdateEmployee/UpdateEmployeeCommand.cs, backend/Application/Employees/Common/EmployeeMappings.cs, backend/Application/Employees/Dtos/EmployeeDto.cs, backend/API/Contracts/Employees/CreateEmployeeRequest.cs, backend/API/Contracts/Employees/UpdateEmployeeRequest.cs, backend/API/Controllers/EmployeesController.cs, backend/Infrastructure/Persistence/Configurations/EmployeeConfiguration.cs, backend/Infrastructure/Persistence/Migrations/20260601083547_AddEmployeeOrganizationReferences.cs, backend/Infrastructure/Persistence/Migrations/20260601083547_AddEmployeeOrganizationReferences.Designer.cs, backend/Infrastructure/Persistence/Migrations/HrDbContextModelSnapshot.cs, docs/system-overview-and-change-log.en.txt, docs/system-overview-and-change-log.txt
+التحقق: dotnet build backend/SMIT.HRSystem.sln --no-restore -v minimal فشل محليا مع 0 أخطاء compiler في مسار MSBuild المتوازي; dotnet build backend/SMIT.HRSystem.sln --no-restore -v minimal -m:1 نجح; dotnet ef database update طبق AddEmployeeOrganizationReferences على SMIT_HR_Dev; تنفيذ smoke test مصادق عليه لإنشاء وتحديث Employee مع وبدون organization reference IDs والتأكد من أن DepartmentId غير الموجود يرجع 404.
+
+[2026-06-01 10:06:24 +03:00]
+النوع: جاهزية قاعدة البيانات
+الملخص: إضافة وتطبيق EF Core migration لبيانات التنظيم الأساسية Departments وBranches وJobTitles حتى تصبح واجهات Organization الحالية جاهزة للتشغيل قبل Phase 5A-2.
+المناطق المتأثرة: Infrastructure, database, docs.
+الملفات المتأثرة: backend/Infrastructure/Persistence/Migrations/20260601051243_AddOrganizationMasterDataTables.cs, backend/Infrastructure/Persistence/Migrations/20260601051243_AddOrganizationMasterDataTables.Designer.cs, backend/Infrastructure/Persistence/Migrations/HrDbContextModelSnapshot.cs, docs/system-overview-and-change-log.en.txt, docs/system-overview-and-change-log.txt
+التحقق: dotnet build backend/API/SMIT.HR.API.csproj --no-restore -v minimal -m:1; dotnet ef database update ضد SMIT_HR_Dev; التأكد من جداول Departments وBranches وJobTitles وسجل migrations باستخدام sqlcmd; تنفيذ smoke test مصادق عليه لواجهات GET/POST الخاصة بـ Organization.
+
+[2026-05-21 12:51:52 +03:00]
+النوع: تعديل كود
+الملخص: إضافة الشريحة الأولى من أساس التنظيم عبر كيانات Department و Branch و JobTitle مع أوامر واستعلامات CQRS ومستودعات وإعدادات EF Core وتسجيل DbContext وواجهات REST، بدون تغيير حقول Employee الحالية وبدون إضافة migrations.
+المناطق المتأثرة: Domain, Application, Infrastructure, API, docs.
+الملفات المتأثرة: backend/Domain/Organization/*, backend/Application/Organization/*, backend/Application/Abstractions/Persistence/IDepartmentRepository.cs, backend/Application/Abstractions/Persistence/IBranchRepository.cs, backend/Application/Abstractions/Persistence/IJobTitleRepository.cs, backend/Infrastructure/Persistence/Configurations/DepartmentConfiguration.cs, backend/Infrastructure/Persistence/Configurations/BranchConfiguration.cs, backend/Infrastructure/Persistence/Configurations/JobTitleConfiguration.cs, backend/Infrastructure/Persistence/Repositories/DepartmentRepository.cs, backend/Infrastructure/Persistence/Repositories/BranchRepository.cs, backend/Infrastructure/Persistence/Repositories/JobTitleRepository.cs, backend/Infrastructure/Persistence/HrDbContext.cs, backend/Infrastructure/DependencyInjection.cs, backend/API/Contracts/Organization/*, backend/API/Controllers/DepartmentsController.cs, backend/API/Controllers/BranchesController.cs, backend/API/Controllers/JobTitlesController.cs, docs/system-overview-and-change-log.en.txt, docs/system-overview-and-change-log.txt
+التحقق: dotnet build backend/SMIT.HRSystem.sln --no-restore -v minimal
+
+[2026-05-06 13:15:06 +03:00]
+النوع: تنفيذ واجهة أمامية
+الملخص: إضافة واجهة تشغيل عملية باستخدام React/Vite/Tailwind لتسجيل الدخول وعرض المستخدم وحساب GOSI وإنشاء موظف وعرض قائمة الموظفين، مع استخدام Vite proxy لتمرير طلبات API إلى الخلفية.
+المناطق المتأثرة: frontend, docs.
+الملفات المتأثرة: frontend/package.json, frontend/index.html, frontend/tsconfig.json, frontend/vite.config.ts, frontend/tailwind.config.js, frontend/postcss.config.js, frontend/src/main.tsx, frontend/src/styles.css, docs/system-overview-and-change-log.en.txt, docs/system-overview-and-change-log.txt
+التحقق: npm install; npm run build; تشغيل Vite على http://localhost:5173; التحقق من فتح الواجهة وتسجيل الدخول عبر Vite API proxy.
+
+[2026-05-04 17:06:56 +03:00]
+النوع: إصلاح تشغيل Docker كامل
+الملخص: تفعيل تهيئة قاعدة البيانات في بيئة Development مع retries حتى يطبق Docker migrations و seed بعد جاهزية SQL Server.
+المناطق المتأثرة: API, Infrastructure startup, docs.
+الملفات المتأثرة: backend/API/Program.cs, docs/system-overview-and-change-log.en.txt, docs/system-overview-and-change-log.txt
+التحقق: dotnet build backend/SMIT.HRSystem.sln --no-restore -v minimal
+
+[2026-05-04 16:25:29 +03:00]
+النوع: إعداد Docker
+الملخص: إضافة دعم Docker لتشغيل الـ API مع SQL Server عبر Docker Compose.
+المناطق المتأثرة: API, infrastructure configuration, docs.
+الملفات المتأثرة: .dockerignore, backend/API/Dockerfile, docker-compose.yml, docs/system-overview-and-change-log.en.txt, docs/system-overview-and-change-log.txt
+التحقق: docker compose config; dotnet build backend/SMIT.HRSystem.sln --no-restore -v minimal. تشغيل docker compose up -d --build متوقف حتى يعمل Docker Desktop daemon.
+
+[2026-05-04 07:31:29 +03:00]
+النوع: إصلاح حرج
+الملخص: تعطيل مزود Windows Event Log الافتراضي في مسار تشغيل الـ API والاكتفاء بـ Console/Debug logging لمنع فشل الطلبات في بيئات ويندوز المحلية محدودة الصلاحيات.
+المناطق المتأثرة: API, docs.
+الملفات المتأثرة: backend/API/Program.cs, docs/system-overview-and-change-log.en.txt, docs/system-overview-and-change-log.txt
+التحقق: dotnet build backend/SMIT.HRSystem.sln --no-restore -v minimal
+
+[2026-05-03 16:39:37 +03:00]
+النوع: توثيق كود
+الملخص: إضافة تعليقات مختصرة بالإنجليزية والعربية داخل فقرات كود أساسية، وتحديث تعليمات المستودع لاعتماد التعليقات التفسيرية ثنائية اللغة.
+المناطق المتأثرة: API, Domain, docs, repository guidance.
+الملفات المتأثرة: AGENTS.md, backend/API/Program.cs, backend/API/Controllers/EmployeesController.cs, backend/Domain/Employees/Employee.cs, backend/Domain/Payroll/GosiCalculator.cs, docs/system-overview-and-change-log.en.txt, docs/system-overview-and-change-log.txt
+التحقق: dotnet build backend/SMIT.HRSystem.sln --no-restore -v minimal
+
+[2026-05-03 16:37:12 +03:00]
+النوع: توثيق
+الملخص: إضافة ملف إنجليزي مستقل لشرح النظام وسجل التعديلات، وتحديث AGENTS.md حتى يلزم بتحديث النسختين العربية والإنجليزية مع تغييرات الكود اللاحقة.
+المناطق المتأثرة: docs, repository guidance.
+الملفات المتأثرة: AGENTS.md, docs/system-overview-and-change-log.en.txt, docs/system-overview-and-change-log.txt
+التحقق: مراجعة يدوية لمحتوى الملف الإنجليزي وتعليمات التحديث وسجل التعديلات.
+
+[2026-05-03 13:45:48 +03:00]
+النوع: توثيق
+الملخص: إضافة قاعدة في AGENTS.md تلزم بتحديث ملف شرح النظام وسجل التعديلات مع كل تعديل لاحق على الكود.
+المناطق المتأثرة: docs, repository guidance.
+الملفات المتأثرة: AGENTS.md, docs/system-overview-and-change-log.txt
+التحقق: مراجعة يدوية للتعليمات والتأكد من أن سجل التعديلات يحتوي الإدخال الجديد.
+
+[2026-05-03 13:44:21 +03:00]
+النوع: توثيق
+الملخص: إضافة ملف نصي شامل لشرح النظام وتأسيس سجل تعديل يجب تحديثه مع كل تغيير لاحق على الكود.
+المناطق المتأثرة: docs.
+الملفات المتأثرة: docs/system-overview-and-change-log.txt
+التحقق: مراجعة يدوية لمحتوى الملف ومطابقته لهيكل المشروع الحالي.

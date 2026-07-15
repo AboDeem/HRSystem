@@ -1,0 +1,34 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: backend/API/Dockerfile
+    container_name: smit-hr-api
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__DefaultConnection: Server=sqlserver,1433;Database=SMIT_HR_Dev;User Id=sa;Password=${SMIT_HR_SQL_PASSWORD:-SmitHr_Dev12345!};TrustServerCertificate=True;MultipleActiveResultSets=True
+      Jwt__Issuer: SMIT.HR.API.Dev
+      Jwt__Audience: SMIT.HR.Web.Dev
+      Jwt__SigningKey: ${SMIT_HR_JWT_SIGNING_KEY:-DevelopmentOnlySecretKeyChangeBeforeDeploying123!}
+      Jwt__ExpiryMinutes: 120
+      SeedData__DefaultAdmin__Password: ${SMIT_HR_ADMIN_PASSWORD:-Admin@123456}
+    ports:
+      - "5177:8080"
+    depends_on:
+      - sqlserver
+
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: smit-hr-sqlserver
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${SMIT_HR_SQL_PASSWORD:-SmitHr_Dev12345!}
+      MSSQL_PID: Developer
+    ports:
+      - "14333:1433"
+    volumes:
+      - smit_hr_sqlserver_data:/var/opt/mssql
+
+volumes:
+  smit_hr_sqlserver_data:

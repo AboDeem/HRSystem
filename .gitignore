@@ -1,0 +1,14 @@
+bin/
+obj/
+.vs/
+.vscode/
+node_modules/
+dist/
+coverage/
+*.user
+*.suo
+*.db
+*.log
+backend/API/appsettings.Local.json
+frontend/.env
+frontend/.env.local

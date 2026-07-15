@@ -1,0 +1,497 @@
+System Overview and Change Log
+==============================
+
+System name:
+SMIT HR & Payroll
+
+Purpose of this file:
+This file is the English text reference for the full system overview. It must be updated whenever code changes.
+For every new code change, add a new entry under "Change Log" with:
+- The local date and time in the Asia/Riyadh time zone.
+- A clear summary of what changed.
+- The affected files or layers.
+- The verification performed, such as build, tests, or manual review.
+
+Last updated:
+2026-07-14 17:00:00 +03:00
+
+
+Overview
+--------
+SMIT HR & Payroll is an HR and payroll platform prepared for Saudi Arabia. The current backend focuses on
+employee management, organization master data, employment contract foundations, authentication and authorization,
+payroll core compensation setup, and the first payroll rule through GOSI contribution calculation. The backend is
+built with ASP.NET Core and .NET 8 using Clean Architecture, with a planned path toward attendance, compliance,
+WPS, Mudad, Qiwa, and a React frontend.
+
+
+Project Structure
+-----------------
+backend/
+  Contains the main solution, SMIT.HRSystem.sln, and the core system projects:
+  - Domain: business rules, entities, enums, and value objects only.
+  - Application: CQRS commands and queries, DTOs, validators, repository interfaces, and policies.
+  - Infrastructure: EF Core, SQL Server, repositories, authentication, and database initialization.
+  - API: controllers, request contracts, JWT, Swagger, ProblemDetails, and application composition.
+
+docs/
+  Contains architecture and implementation documentation. This file and the Arabic version must stay updated
+  with future code changes.
+
+frontend/
+  Reserved for the future React + Vite + Tailwind frontend. No active frontend implementation is visible in
+  the current project structure.
+
+Employee/
+  Contains a separate Employee module outside backend. It appears to be an earlier or standalone employee
+  module. New backend work should prefer the current backend Clean Architecture structure unless there is an
+  explicit reason to work in this path.
+
+
+Architecture
+------------
+The system follows Clean Architecture:
+
+1. Domain
+   Contains pure business logic without dependencies on Web, EF Core, or Infrastructure.
+   Current examples:
+   - Employee aggregate.
+   - EmploymentContract entity.
+   - PayrollGroup, SalaryComponent, and EmployeeSalaryPackage entities.
+   - Organization master data entities such as Department, Branch, and JobTitle.
+   - AppUser entity.
+   - AuditableEntity.
+   - Value objects such as LocalizedName, NationalIdentifier, and EmployeeBankAccount.
+   - Enums such as EmploymentStatus, Gender, and DocumentType.
+   - GosiCalculator and payroll contribution rules.
+
+2. Application
+   Contains use cases and orchestration between domain rules and persistence abstractions.
+   Current examples:
+   - MediatR commands and queries for employees.
+   - MediatR commands and queries for employment contracts.
+   - MediatR commands and queries for payroll groups, salary components, and employee salary packages.
+   - MediatR commands and queries for organization master data.
+   - Login and user registration commands.
+   - Current user query.
+   - CalculateGosiQuery.
+   - FluentValidation through ValidationBehavior.
+   - Interfaces such as IEmployeeRepository, IEmploymentContractRepository, IPayrollGroupRepository,
+     ISalaryComponentRepository, IEmployeeSalaryPackageRepository, IDepartmentRepository, IBranchRepository,
+     IJobTitleRepository, IUserRepository, and IUnitOfWork.
+   - Application roles and policies such as Admin, HR, Employee, AnyAuthenticatedUser, AdminOnly, and HrOrAdmin.
+
+3. Infrastructure
+   Contains technical details that must not leak into Domain or Application.
+   Current examples:
+   - HrDbContext.
+   - EF Core configurations.
+   - EmployeeRepository, EmploymentContractRepository, payroll core repositories, organization repositories,
+     and UserRepository.
+   - JwtTokenGenerator.
+   - Pbkdf2PasswordHasher.
+   - DatabaseInitializer.
+   - Dependency injection wiring.
+
+4. API
+   Contains the REST API delivery layer.
+   Current examples:
+   - EmployeesController.
+   - EmploymentContractsController.
+   - PayrollGroupsController, SalaryComponentsController, and EmployeeSalaryPackagesController.
+   - DepartmentsController, BranchesController, and JobTitlesController.
+   - AuthController.
+   - PayrollController.
+   - GlobalExceptionHandler.
+   - API request contracts.
+   - JWT authentication and role-based authorization.
+   - Swagger in development.
+
+
+Current Modules
+---------------
+1. Employees
+   Main paths:
+   - backend/Application/Employees
+   - backend/Domain/Employees
+   - backend/API/Controllers/EmployeesController.cs
+
+   Available features:
+   - Create an employee.
+   - Update employee data.
+   - Change employee status.
+   - Get employee by ID.
+   - Get paginated and filtered employee lists.
+
+   Saudi compliance data currently preserved:
+   - Identity document type and number, such as National ID or Iqama.
+   - Arabic and English names.
+   - GOSI eligibility.
+   - Saudi nationality flag.
+   - Bank and IBAN data prepared for future WPS workflows.
+
+2. Organization
+   Main paths:
+   - backend/Application/Organization
+   - backend/Domain/Organization
+   - backend/API/Controllers/DepartmentsController.cs
+   - backend/API/Controllers/BranchesController.cs
+   - backend/API/Controllers/JobTitlesController.cs
+
+   Available features:
+   - Create, update, deactivate, get-by-id, and list departments.
+   - Create, update, deactivate, get-by-id, and list branches.
+   - Create, update, deactivate, get-by-id, and list job titles.
+   - Paginated list endpoints with optional search and inactive-record inclusion.
+
+   Notes:
+   - Employee department and job-title string fields are intentionally unchanged in this slice.
+
+3. Employment Contracts
+   Main paths:
+   - backend/Application/EmploymentContracts
+   - backend/Domain/EmploymentContracts
+   - backend/API/Controllers/EmploymentContractsController.cs
+
+   Available features:
+   - Create an employment contract for an existing employee.
+   - Update contract details.
+   - Deactivate a contract.
+   - Get contract by ID.
+   - Get paginated and filtered contract lists.
+
+   Notes:
+   - Contract records support salary allowances and optional Department, Branch, and JobTitle references.
+   - EmployeeId is immutable after contract creation.
+   - Active contracts use conservative inclusive date-range overlap validation per employee.
+   - Fixed-term and temporary contracts require EndDate; indefinite contracts must not have EndDate.
+   - Active contracts must reference active Department, Branch, and JobTitle records when those references are provided.
+   - No EOSB, Qiwa sync, approval engine, payroll run linkage, or payroll generation is implemented in this slice.
+
+4. Authentication and Authorization
+   Main paths:
+   - backend/Application/Auth
+   - backend/API/Controllers/AuthController.cs
+
+   Available features:
+   - Login by email or username.
+   - Admin-only user registration.
+   - Current user profile retrieval.
+   - JWT generation.
+   - Password hashing with PBKDF2.
+
+   Roles and policies:
+   - Admin.
+   - HR.
+   - Employee.
+   - AnyAuthenticatedUser.
+   - AdminOnly.
+   - HrOrAdmin.
+
+5. Payroll
+   Main paths:
+   - backend/Domain/Payroll
+   - backend/Application/Payroll
+   - backend/API/Controllers/PayrollController.cs
+   - backend/API/Controllers/PayrollGroupsController.cs
+   - backend/API/Controllers/SalaryComponentsController.cs
+   - backend/API/Controllers/EmployeeSalaryPackagesController.cs
+
+   Currently available features:
+   - GOSI calculation through POST /api/payroll/gosi/calculate.
+   - Create, update, deactivate, get-by-id, and list payroll groups.
+   - Create, update, deactivate, get-by-id, and list salary components.
+   - Create, update, deactivate, get-by-id, and list employee salary packages.
+
+   Notes:
+   - PayrollGroup defines logical grouping for future payroll processing.
+   - SalaryComponent defines earning/deduction components such as basic salary, housing allowance,
+     transportation allowance, work nature allowance, other allowances, and later deductions.
+   - EmployeeSalaryPackage assigns active salary components and amounts to an employee for an effective date range.
+   - Active employee salary packages use conservative inclusive date-range overlap validation per employee.
+   - The calculation uses basic salary, housing allowance, and other allowances.
+   - It considers GOSI eligibility and Saudi nationality.
+   - It applies contributable wage limits and calculates employee deductions and employer contributions.
+   - No PayrollRun, payslip generation, WPS, EOSB, bank export, Qiwa sync, or Mudad integration is implemented.
+
+
+Current API Endpoints
+---------------------
+Auth:
+- POST /api/auth/login
+- POST /api/auth/register
+- GET /api/auth/me
+
+Employees:
+- GET /api/employees
+- GET /api/employees/{id}
+- POST /api/employees
+- PUT /api/employees/{id}
+- PUT /api/employees/{id}/status
+
+Organization:
+- GET /api/organization/departments
+- GET /api/organization/departments/{id}
+- POST /api/organization/departments
+- PUT /api/organization/departments/{id}
+- DELETE /api/organization/departments/{id}
+- GET /api/organization/branches
+- GET /api/organization/branches/{id}
+- POST /api/organization/branches
+- PUT /api/organization/branches/{id}
+- DELETE /api/organization/branches/{id}
+- GET /api/organization/job-titles
+- GET /api/organization/job-titles/{id}
+- POST /api/organization/job-titles
+- PUT /api/organization/job-titles/{id}
+- DELETE /api/organization/job-titles/{id}
+
+Employment Contracts:
+- GET /api/employment-contracts
+- GET /api/employment-contracts/{id}
+- POST /api/employment-contracts
+- PUT /api/employment-contracts/{id}
+- DELETE /api/employment-contracts/{id}
+
+Payroll:
+- POST /api/payroll/gosi/calculate
+- GET /api/payroll/groups
+- GET /api/payroll/groups/{id}
+- POST /api/payroll/groups
+- PUT /api/payroll/groups/{id}
+- DELETE /api/payroll/groups/{id}
+- GET /api/payroll/salary-components
+- GET /api/payroll/salary-components/{id}
+- POST /api/payroll/salary-components
+- PUT /api/payroll/salary-components/{id}
+- DELETE /api/payroll/salary-components/{id}
+- GET /api/payroll/employee-salary-packages
+- GET /api/payroll/employee-salary-packages/{id}
+- POST /api/payroll/employee-salary-packages
+- PUT /api/payroll/employee-salary-packages/{id}
+- DELETE /api/payroll/employee-salary-packages/{id}
+
+Root:
+- GET /
+
+
+Database
+--------
+The system uses EF Core with SQL Server through HrDbContext.
+
+Current sets:
+- Employees.
+- EmploymentContracts.
+- PayrollGroups.
+- SalaryComponents.
+- EmployeeSalaryPackages.
+- EmployeeSalaryPackageComponents.
+- Departments.
+- Branches.
+- JobTitles.
+- Users.
+
+Central audit timestamps are applied during SaveChangesAsync:
+- CreatedAt for new entities.
+- ModifiedAt for updated entities.
+
+Current migrations:
+- InitialEmployeeModule.
+- AddAuthModule.
+- AddOrganizationMasterDataTables.
+- AddEmployeeOrganizationReferences.
+- AddEmploymentContractFoundation.
+- AddPayrollCoreFoundation.
+
+
+Important Rules
+---------------
+- Domain must not depend on Application, Infrastructure, or API.
+- Application must not depend on Infrastructure or API.
+- Controllers must stay thin and delegate business work to MediatR handlers.
+- DTOs and API contracts must not expose EF entities.
+- List endpoints must support pagination.
+- Validation and exception failures must return ProblemDetails.
+- Employee and payroll work must preserve Saudi compliance points such as identity, GOSI, and WPS-ready bank details.
+
+
+How to Update This File
+-----------------------
+For every future code change:
+1. Update the "Last updated" value.
+2. Add a new entry at the top of "Change Log".
+3. Use the date format yyyy-MM-dd HH:mm:ss +03:00.
+4. Include a short summary and affected files.
+5. Include the verification performed.
+
+Example entry:
+[2026-05-03 17:00:00 +03:00]
+Type: Code change
+Summary: Added a departments list endpoint.
+Affected areas: API, Application, Infrastructure.
+Affected files: backend/API/Controllers/DepartmentsController.cs
+Verification: dotnet build backend/SMIT.HRSystem.sln --no-restore -v minimal; docker compose up -d --build; verified root, Swagger, admin login, GOSI calculation, employee creation, and employee listing.
+
+
+Change Log
+----------
+[2026-07-14 17:00:00 +03:00]
+Type: Security, data-integrity, and performance hardening
+Summary: Removed the committed JWT signing key and seeded admin password from appsettings.json/appsettings.Development.json in favor of a gitignored appsettings.Local.json override (with a committed appsettings.Local.json.example template) and fail-fast startup validation when the signing key is missing or shorter than 32 characters; DatabaseInitializer now skips admin seeding with a warning log instead of hashing an empty password. Added a fixed-window rate limiter (10 requests per minute per client IP, 429 on rejection) on POST /api/auth/login to slow down credential guessing. Closed a leave-request/salary-package overlap race condition by adding IUnitOfWork.ExecuteInTransactionAsync (serializable isolation) and wrapping the overlap check and insert for CreateLeaveRequestCommand and CreateEmployeeSalaryPackageCommand in it so a concurrent duplicate submission cannot pass the same overlap check twice. Replaced existence checks that eagerly loaded entire payroll run/WPS file/bank export line collections just to test for a 404 with lightweight ExistsByIdAsync calls on IPayrollRunRepository, IWpsFileRepository, and IBankExportBatchRepository. Replaced the per-payslip sequential employee lookup loop in WPS file generation with a single bulk IEmployeeRepository.GetByIdsReadOnlyAsync call. Added a 2-character minimum to the employee list Search filter to prevent unbounded full-table wildcard scans from very short search terms. Updated docker-compose.yml so the containerized API sources the JWT signing key and seeded admin password from environment variables with dev-only fallback defaults instead of a single hardcoded value.
+Affected areas: API, Application, Infrastructure, docs.
+Affected files: backend/API/Program.cs, backend/API/appsettings.json, backend/API/appsettings.Development.json, backend/API/appsettings.Local.json.example, backend/API/Controllers/AuthController.cs, backend/API/RateLimiting/RateLimiterPolicies.cs, backend/Infrastructure/Authentication/SeedOptions.cs, backend/Infrastructure/Authentication/DatabaseInitializer.cs, backend/Infrastructure/Persistence/HrDbContext.cs, backend/Application/Abstractions/Persistence/IUnitOfWork.cs, backend/Application/Leave/LeaveRequests/Commands/CreateLeaveRequest/CreateLeaveRequestCommand.cs, backend/Application/Payroll/EmployeeSalaryPackages/Commands/CreateEmployeeSalaryPackage/CreateEmployeeSalaryPackageCommand.cs, backend/Application/Abstractions/Persistence/IPayrollRunRepository.cs, backend/Infrastructure/Persistence/Repositories/PayrollRunRepository.cs, backend/Application/Abstractions/Persistence/IWpsFileRepository.cs, backend/Infrastructure/Persistence/Repositories/WpsFileRepository.cs, backend/Application/Abstractions/Persistence/IBankExportBatchRepository.cs, backend/Infrastructure/Persistence/Repositories/BankExportBatchRepository.cs, backend/Application/Payroll/PayrollRuns/Queries/GetPayrollRunEmployees/GetPayrollRunEmployeesQuery.cs, backend/Application/Payroll/PayrollRuns/Queries/GetPayrollRunLines/GetPayrollRunLinesQuery.cs, backend/Application/Payroll/Wps/Queries/GetWpsFileLines/GetWpsFileLinesQuery.cs, backend/Application/Payroll/BankExports/Queries/GetBankExportLines/GetBankExportLinesQuery.cs, backend/Application/Abstractions/Persistence/IEmployeeRepository.cs, backend/Infrastructure/Persistence/Repositories/EmployeeRepository.cs, backend/Application/Payroll/Wps/Commands/GenerateWpsFile/GenerateWpsFileCommand.cs, backend/Application/Employees/Queries/GetEmployees/GetEmployeesQuery.cs, docker-compose.yml, docs/system-overview-and-change-log.en.txt, docs/system-overview-and-change-log.txt
+Verification: dotnet build backend/SMIT.HRSystem.sln -nologo -clp:ErrorsOnly succeeded with 0 errors after stopping the previously running dev API process to release file locks; restarted the Development API against the existing Docker SQL Server container (smit-hr-sqlserver on host port 14333) using a corrected appsettings.Local.json connection string; live-verified admin login, GET /api/employees, POST /api/payroll/gosi/calculate, and the frontend Vite dev proxy on port 5173 all still succeed; live-verified the new login rate limiter (10 rapid attempts return 401, the 11th+ return 429, and the window resets after roughly one minute); live-verified the new employee search minimum-length validation (a 1-character search returns 400, a 2-character search returns 200). The serializable-transaction concurrency fix for overlapping leave requests/salary packages and the WPS bulk-employee-lookup fix were verified by code review and a full-solution build only; a live two-concurrent-request race test and a full payroll-run-to-WPS-generation lifecycle were not exercised in this session because they require additional fixture data (payroll periods, finalized runs, payslips) beyond what already existed in the dev database.
+
+[2026-07-12 12:27:41 +03:00]
+Type: Backend hygiene cleanup
+Summary: Completed Cleanup Phase A by removing orphaned legacy EmployeeModule/root Employee source artifacts, WeatherForecast scaffold leftovers, the unused API JwtOptions duplicate, and empty project marker files. Removed obsolete Compile Remove exclusions from active project files. No active Employees, Payroll, WPS, Bank Export, EF migration history, API contract, or runtime business behavior was changed.
+Affected areas: Domain, Application, Infrastructure, API, docs.
+Affected files: backend/Domain/Employee/*, backend/Application/Employee/*, backend/Infrastructure/Employee/*, backend/API/EmployeeModule/*, backend/API/Contracts/EmployeeModule/*, Employee/*, backend/API/WeatherForecast.cs, backend/API/Controllers/WeatherForecastController.cs, backend/API/Options/JwtOptions.cs, backend/Domain/Class1.cs, backend/Application/Class1.cs, backend/Infrastructure/Class1.cs, backend/Domain/SMIT.HR.Domain.csproj, backend/Application/SMIT.HR.Application.csproj, backend/Infrastructure/SMIT.HR.Infrastructure.csproj, backend/API/SMIT.HR.API.csproj, docs/system-overview-and-change-log.en.txt, docs/system-overview-and-change-log.txt
+Verification: dotnet build backend/SMIT.HRSystem.sln --no-restore -v minimal -m:1 succeeded with 0 errors and the known 3 local MSBuild cache-file warnings; search confirmed remaining EmployeeModule references are limited to historical EF migration files.
+
+[2026-07-09 09:28:22 +03:00]
+Type: WPS/Mudad file foundation
+Summary: Completed Phase 9 by adding internal WPS file and WPS file line snapshot foundations generated from finalized PayrollRun and generated Payslip snapshots, including batch/export metadata, employee identity and bank snapshots, totals, duplicate idempotency, and validation for finalized runs, payslip presence, non-negative net salary, and missing bank/IBAN data. This phase adds export-ready metadata only and no live Mudad upload, bank transfer execution, accounting export, Qiwa integration, payroll recalculation, or payslip PDF generation.
+Affected areas: Domain, Application, Infrastructure, API, database, docs.
+Affected files: backend/Domain/Payroll/Enums/WpsFileStatus.cs, backend/Domain/Payroll/Wps/*, backend/Application/Abstractions/Persistence/IWpsFileRepository.cs, backend/Application/Payroll/Dtos/WpsFile*.cs, backend/Application/Payroll/Common/PayrollRunFilters.cs, backend/Application/Payroll/Common/PayrollRunMappings.cs, backend/Application/Payroll/Wps/*, backend/API/Contracts/Payroll/Wps/*, backend/API/Controllers/WpsFilesController.cs, backend/Infrastructure/Persistence/HrDbContext.cs, backend/Infrastructure/Persistence/Configurations/WpsFileConfiguration.cs, backend/Infrastructure/Persistence/Configurations/WpsFileLineConfiguration.cs, backend/Infrastructure/Persistence/Repositories/WpsFileRepository.cs, backend/Infrastructure/DependencyInjection.cs, backend/Infrastructure/Persistence/Migrations/20260708112030_AddWpsFileFoundation.cs, backend/Infrastructure/Persistence/Migrations/20260708112030_AddWpsFileFoundation.Designer.cs, backend/Infrastructure/Persistence/Migrations/HrDbContextModelSnapshot.cs, docs/system-overview-and-change-log.en.txt, docs/system-overview-and-change-log.txt
+Verification: dotnet build backend/SMIT.HRSystem.sln --no-restore -v minimal -m:1 succeeded with 0 errors and the known 3 local MSBuild cache-file warnings; migration 20260708112030_AddWpsFileFoundation was applied to the Development database; authenticated smoke tests passed for root, Swagger, admin login, generate WPS from finalized payroll run with payslips, get WPS file, list WPS files, get WPS lines, total employee count, total amount matching line net salaries, non-finalized payroll run rejection, duplicate generation returning the existing WPS file idempotently, and missing bank/IBAN data returning a clear 409 validation failure.
+
+[2026-07-08 13:42:33 +03:00]
+Type: Payroll finalization and payslip foundation
+Summary: Completed Phase 8 by adding PayrollRun finalization, immutable SalaryComponent-independent payslip snapshots, payslip line snapshots, idempotent payslip generation from calculated or finalized payroll runs, and payslip retrieval APIs without PDF generation, WPS, bank export, accounting export, Qiwa, or Mudad integration.
+Affected areas: Domain, Application, Infrastructure, API, database, docs.
+Affected files: backend/Domain/Payroll/Enums/PayslipStatus.cs, backend/Domain/Payroll/Payslips/*, backend/Application/Abstractions/Persistence/IPayslipRepository.cs, backend/Application/Payroll/Dtos/Payslip*.cs, backend/Application/Payroll/Common/PayrollRunFilters.cs, backend/Application/Payroll/Common/PayrollRunMappings.cs, backend/Application/Payroll/PayrollRuns/Commands/FinalizePayrollRun/*, backend/Application/Payroll/Payslips/*, backend/API/Contracts/Payroll/Payslips/GetPayslipsRequest.cs, backend/API/Controllers/PayrollRunsController.cs, backend/API/Controllers/PayslipsController.cs, backend/Infrastructure/Persistence/HrDbContext.cs, backend/Infrastructure/Persistence/Configurations/PayslipConfiguration.cs, backend/Infrastructure/Persistence/Configurations/PayslipLineConfiguration.cs, backend/Infrastructure/Persistence/Repositories/PayslipRepository.cs, backend/Infrastructure/DependencyInjection.cs, backend/Infrastructure/Persistence/Migrations/20260708103922_AddPayrollPayslipFoundation.cs, backend/Infrastructure/Persistence/Migrations/20260708103922_AddPayrollPayslipFoundation.Designer.cs, backend/Infrastructure/Persistence/Migrations/HrDbContextModelSnapshot.cs, docs/system-overview-and-change-log.en.txt, docs/system-overview-and-change-log.txt
+Verification: dotnet build backend/SMIT.HRSystem.sln --no-restore -v minimal -m:1 succeeded with 0 errors and the known 3 local MSBuild cache-file warnings; migration 20260708103922_AddPayrollPayslipFoundation was applied to the Development database; authenticated smoke tests passed for calculate payroll run, draft finalize rejection, finalize calculated payroll run, generate payslips, get payslip, list payslips by payroll run, list payslips by employee, payslip line snapshot semantics, finalized run recalculation rejection, and duplicate payslip generation returning an idempotent result.
+
+[2026-07-08 13:22:23 +03:00]
+Type: Payroll calculation hardening
+Summary: Completed Phase 7 by hardening PayrollRun calculation source validation for deterministic active salary packages, clearer missing or multiple BasicSalary failures, inactive or missing salary component failures, positive deduction setup with signed snapshot semantics, and GOSI readiness notes from the existing helper without adding GOSI payroll impact lines.
+Affected areas: Application, Infrastructure, docs.
+Affected files: backend/Application/Payroll/Common/PayrollRunCalculationSource.cs, backend/Application/Payroll/PayrollRuns/Commands/CalculatePayrollRun/CalculatePayrollRunCommand.cs, backend/Application/Payroll/EmployeeSalaryPackages/Commands/CreateEmployeeSalaryPackage/CreateEmployeeSalaryPackageCommand.cs, backend/Application/Payroll/EmployeeSalaryPackages/Commands/UpdateEmployeeSalaryPackage/UpdateEmployeeSalaryPackageCommand.cs, backend/Infrastructure/Persistence/Repositories/PayrollRunCalculationSourceRepository.cs, docs/system-overview-and-change-log.en.txt, docs/system-overview-and-change-log.txt
+Verification: dotnet build backend/SMIT.HRSystem.sln --no-restore -v minimal -m:1 succeeded with 0 errors and the known 3 local MSBuild cache-file warnings; dotnet ef migrations has-pending-model-changes reported no model changes, so no migration was needed; Development API verified root, Swagger, and admin login; authenticated smoke tests passed for payroll calculation with basic salary, allowances, and deduction, gross/deduction/net totals, line snapshot earning/deduction semantics, GOSI readiness note, no active salary package failure, missing BasicSalary failure, multiple BasicSalary failure, inactive salary component guard, and recalculation of a non-draft run failure.
+
+[2026-07-02 10:11:11 +03:00]
+Type: Attendance foundation implementation
+Summary: Closed Phase 4 by documenting the Attendance foundation slice: shifts, work schedules with rest days, attendance records, attendance justifications, source/status enums, and overtime readiness metadata without biometric integration, geo-fencing, leave management, PayrollRun, payroll impact, or approval execution logic.
+Affected areas: Domain, Application, Infrastructure, API, database, docs.
+Affected files: backend/Domain/Attendance/*, backend/Application/Attendance/*, backend/Application/Abstractions/Persistence/IShiftRepository.cs, backend/Application/Abstractions/Persistence/IWorkScheduleRepository.cs, backend/Application/Abstractions/Persistence/IAttendanceRecordRepository.cs, backend/Application/Abstractions/Persistence/IAttendanceJustificationRepository.cs, backend/API/Contracts/Attendance/*, backend/API/Controllers/AttendanceShiftsController.cs, backend/API/Controllers/AttendanceWorkSchedulesController.cs, backend/API/Controllers/AttendanceRecordsController.cs, backend/API/Controllers/AttendanceJustificationsController.cs, backend/Infrastructure/Persistence/Configurations/ShiftConfiguration.cs, backend/Infrastructure/Persistence/Configurations/WorkScheduleConfiguration.cs, backend/Infrastructure/Persistence/Configurations/WorkScheduleRestDayConfiguration.cs, backend/Infrastructure/Persistence/Configurations/AttendanceRecordConfiguration.cs, backend/Infrastructure/Persistence/Configurations/AttendanceJustificationConfiguration.cs, backend/Infrastructure/Persistence/Repositories/ShiftRepository.cs, backend/Infrastructure/Persistence/Repositories/WorkScheduleRepository.cs, backend/Infrastructure/Persistence/Repositories/AttendanceRecordRepository.cs, backend/Infrastructure/Persistence/Repositories/AttendanceJustificationRepository.cs, backend/Infrastructure/Persistence/HrDbContext.cs, backend/Infrastructure/DependencyInjection.cs, backend/Infrastructure/Persistence/Migrations/20260702052644_AddAttendanceFoundation.cs, backend/Infrastructure/Persistence/Migrations/20260702052644_AddAttendanceFoundation.Designer.cs, backend/Infrastructure/Persistence/Migrations/HrDbContextModelSnapshot.cs, docs/system-overview-and-change-log.en.txt, docs/system-overview-and-change-log.txt
+Verification: dotnet build backend/SMIT.HRSystem.sln --no-restore -v minimal -m:1 succeeded with 0 errors and 3 local MSBuild cache-file warnings; migration 20260702052644_AddAttendanceFoundation was applied to the Docker SQL dev database; authenticated smoke tests passed for shift create/get/list, work schedule create/get/list, attendance record create/get/list, invalid checkout-before-checkin returning 400, missing employee returning 404, and justification create/get/list.
+
+[2026-07-02 08:16:16 +03:00]
+Type: Workflow foundation implementation
+Summary: Closed Phase 3 by documenting the manager hierarchy and approval foundation slice: safe manager assignment validation, approval workflow definitions with ordered steps, reusable workflow status enums, and passive approval step history persistence without request execution or module-specific approval flows.
+Affected areas: Domain, Application, Infrastructure, API, database, docs.
+Affected files: backend/Domain/Approvals/*, backend/Application/Approvals/*, backend/Application/Employees/Commands/AssignEmployeeManager/*, backend/API/Contracts/Approvals/*, backend/API/Contracts/Employees/AssignEmployeeManagerRequest.cs, backend/API/Controllers/ApprovalWorkflowDefinitionsController.cs, backend/API/Controllers/EmployeesController.cs, backend/Domain/Employees/Employee.cs, backend/Application/Abstractions/Persistence/IEmployeeRepository.cs, backend/Infrastructure/Persistence/Repositories/EmployeeRepository.cs, backend/Infrastructure/Persistence/Configurations/ApprovalWorkflowDefinitionConfiguration.cs, backend/Infrastructure/Persistence/Configurations/ApprovalWorkflowStepDefinitionConfiguration.cs, backend/Infrastructure/Persistence/Configurations/ApprovalStepHistoryConfiguration.cs, backend/Infrastructure/Persistence/Repositories/ApprovalWorkflowDefinitionRepository.cs, backend/Infrastructure/Persistence/HrDbContext.cs, backend/Infrastructure/DependencyInjection.cs, backend/Infrastructure/Persistence/Migrations/20260701081401_AddOrganizationHierarchyAndApprovalFoundation.cs, backend/Infrastructure/Persistence/Migrations/20260701081401_AddOrganizationHierarchyAndApprovalFoundation.Designer.cs, backend/Infrastructure/Persistence/Migrations/HrDbContextModelSnapshot.cs, docs/system-overview-and-change-log.en.txt, docs/system-overview-and-change-log.txt
+Verification: dotnet build backend/SMIT.HRSystem.sln --no-restore -v minimal -m:1 succeeded with 0 errors and 3 local MSBuild cache-file warnings; migration 20260701081401_AddOrganizationHierarchyAndApprovalFoundation was applied to the Docker SQL dev database; authenticated smoke tests passed for valid manager assignment, self-manager rejection, missing manager rejection, employee create/update compatibility, workflow definition create/get/list, invalid step order rejection, empty required workflow rejection, and workflow deactivation.
+
+[2026-07-01 08:23:48 +03:00]
+Type: Core HR implementation
+Summary: Completed Phase 2 by adding employee document metadata and employee lifecycle readiness metadata linked safely to Employee, including document CRUD/list/detail endpoints and lifecycle get/upsert endpoints without changing existing Employee, payroll, or auth contracts.
+Affected areas: Domain, Application, Infrastructure, API, database, docs.
+Affected files: backend/Domain/Employees/Documents/*, backend/Domain/Employees/Lifecycle/*, backend/Application/Employees/Documents/*, backend/Application/Employees/Lifecycle/*, backend/Application/Employees/Common/EmployeeDocument*, backend/Application/Employees/Common/EmployeeLifecycleMetadataMappings.cs, backend/Application/Employees/Dtos/EmployeeDocumentDto.cs, backend/Application/Employees/Dtos/EmployeeLifecycleMetadataDto.cs, backend/Application/Abstractions/Persistence/IEmployeeDocumentRepository.cs, backend/Application/Abstractions/Persistence/IEmployeeLifecycleMetadataRepository.cs, backend/API/Contracts/EmployeeDocuments/*, backend/API/Contracts/EmployeeLifecycle/*, backend/API/Controllers/EmployeeDocumentsController.cs, backend/API/Controllers/EmployeeLifecycleMetadataController.cs, backend/Infrastructure/Persistence/Configurations/EmployeeDocumentConfiguration.cs, backend/Infrastructure/Persistence/Configurations/EmployeeLifecycleMetadataConfiguration.cs, backend/Infrastructure/Persistence/Repositories/EmployeeDocumentRepository.cs, backend/Infrastructure/Persistence/Repositories/EmployeeLifecycleMetadataRepository.cs, backend/Infrastructure/Persistence/HrDbContext.cs, backend/Infrastructure/DependencyInjection.cs, backend/Infrastructure/Persistence/Migrations/20260630123807_AddEmployeeDocumentsAndLifecycleMetadata.cs, backend/Infrastructure/Persistence/Migrations/20260630123807_AddEmployeeDocumentsAndLifecycleMetadata.Designer.cs, backend/Infrastructure/Persistence/Migrations/HrDbContextModelSnapshot.cs, docs/system-overview-and-change-log.en.txt, docs/system-overview-and-change-log.txt
+Verification: dotnet build backend/SMIT.HRSystem.sln --no-restore -v minimal -m:1 succeeded with 0 errors and 3 local MSBuild cache-file warnings; migration 20260630123807_AddEmployeeDocumentsAndLifecycleMetadata was applied to the Docker SQL dev database; authenticated smoke tests passed for employee document create, detail, list, and invalid expiry/issue date returning 400; lifecycle upsert/get also passed.
+
+[2026-06-30 14:49:57 +03:00]
+Type: Backend hygiene
+Summary: Completed Phase 1 by excluding orphaned legacy EmployeeModule source from Domain, Application, and Infrastructure compilation, and excluding misleading WeatherForecast scaffold-named API marker files, without deleting history or changing active Employees, Organization, EmploymentContracts, Payroll, or Auth/RBAC behavior.
+Affected areas: Domain, Application, Infrastructure, API, docs.
+Affected files: backend/Domain/SMIT.HR.Domain.csproj, backend/Application/SMIT.HR.Application.csproj, backend/Infrastructure/SMIT.HR.Infrastructure.csproj, backend/API/SMIT.HR.API.csproj, docs/system-overview-and-change-log.en.txt, docs/system-overview-and-change-log.txt
+Verification: dotnet build backend/SMIT.HRSystem.sln --no-restore -v minimal -m:1 succeeded with 0 errors and 3 local MSBuild cache-file warnings; no migration required; no smoke tests because the change is compile/include hygiene only.
+
+[2026-06-29 15:48:47 +03:00]
+Type: Frontend enhancement
+Summary: Updated the React UI colors to use the official brand palette extracted from the logo and brand guideline files, replacing the previous green accent with the official blue and supporting orange across buttons, tabs, charts, and report cards.
+Affected areas: frontend, docs.
+Affected files: frontend/src/main.tsx, frontend/src/components/ReportsDashboard.tsx, frontend/src/styles.css, docs/system-overview-and-change-log.en.txt, docs/system-overview-and-change-log.txt
+Verification: npm run build; verified http://localhost:5173/ loads successfully; admin login through the Vite API proxy succeeded.
+
+[2026-06-28 14:32:55 +03:00]
+Type: Frontend implementation
+Summary: Added a post-login home dashboard with report cards for employees, GOSI readiness, department distribution, payroll mass estimate, and charts for compliance, payroll breakdown, and workforce status while keeping the existing operations screen as a separate tab.
+Affected areas: frontend, docs.
+Affected files: frontend/src/main.tsx, frontend/src/components/ReportsDashboard.tsx, frontend/src/types.ts, frontend/src/styles.css, docs/system-overview-and-change-log.en.txt, docs/system-overview-and-change-log.txt
+Verification: npm run build; verified http://localhost:5173/ loads successfully; admin login through the Vite API proxy succeeded.
+
+[2026-06-04 11:58:12 +03:00]
+Type: Code change
+Summary: Completed Phase 5B-1 by adding the minimal Payroll Core foundation for payroll groups, salary components, and employee salary packages without implementing payroll runs, payslips, WPS, EOSB, bank export, Qiwa, or Mudad integration.
+Affected areas: Domain, Application, Infrastructure, API, database, docs.
+Affected files: backend/Domain/Payroll/PayrollGroup.cs, backend/Domain/Payroll/SalaryComponent.cs, backend/Domain/Payroll/EmployeeSalaryPackage.cs, backend/Domain/Payroll/EmployeeSalaryPackageComponent.cs, backend/Domain/Payroll/Enums/*, backend/Application/Payroll/PayrollGroups/*, backend/Application/Payroll/SalaryComponents/*, backend/Application/Payroll/EmployeeSalaryPackages/*, backend/Application/Payroll/Common/PayrollCoreFilter.cs, backend/Application/Payroll/Common/PayrollCoreMappings.cs, backend/Application/Payroll/Common/EmployeeSalaryPackageComponentInput.cs, backend/Application/Payroll/Dtos/*, backend/Application/Abstractions/Persistence/IPayrollGroupRepository.cs, backend/Application/Abstractions/Persistence/ISalaryComponentRepository.cs, backend/Application/Abstractions/Persistence/IEmployeeSalaryPackageRepository.cs, backend/API/Contracts/Payroll/PayrollGroups/*, backend/API/Contracts/Payroll/SalaryComponents/*, backend/API/Contracts/Payroll/EmployeeSalaryPackages/*, backend/API/Controllers/PayrollGroupsController.cs, backend/API/Controllers/SalaryComponentsController.cs, backend/API/Controllers/EmployeeSalaryPackagesController.cs, backend/Infrastructure/Persistence/Configurations/PayrollGroupConfiguration.cs, backend/Infrastructure/Persistence/Configurations/SalaryComponentConfiguration.cs, backend/Infrastructure/Persistence/Configurations/EmployeeSalaryPackageConfiguration.cs, backend/Infrastructure/Persistence/Configurations/EmployeeSalaryPackageComponentConfiguration.cs, backend/Infrastructure/Persistence/Repositories/PayrollGroupRepository.cs, backend/Infrastructure/Persistence/Repositories/SalaryComponentRepository.cs, backend/Infrastructure/Persistence/Repositories/EmployeeSalaryPackageRepository.cs, backend/Infrastructure/Persistence/HrDbContext.cs, backend/Infrastructure/DependencyInjection.cs, backend/Infrastructure/Persistence/Migrations/20260604051315_AddPayrollCoreFoundation.cs, backend/Infrastructure/Persistence/Migrations/20260604051315_AddPayrollCoreFoundation.Designer.cs, backend/Infrastructure/Persistence/Migrations/HrDbContextModelSnapshot.cs, docs/system-overview-and-change-log.en.txt, docs/system-overview-and-change-log.txt
+Verification: dotnet build backend/SMIT.HRSystem.sln --no-restore -v minimal -m:1 succeeded with local MSBuild cache-file warnings; dotnet ef database update applied AddPayrollCoreFoundation to SMIT_HR_Dev; confirmed PayrollGroups, SalaryComponents, EmployeeSalaryPackages, and EmployeeSalaryPackageComponents tables and migration history with sqlcmd; authenticated smoke-tested payroll group create/get, salary component create/get, and employee salary package create/get.
+
+[2026-06-03 17:31:36 +03:00]
+Type: Code change
+Summary: Hardened EmploymentContract rules before Payroll by making EmployeeId immutable after creation, adding active contract overlap validation, enforcing ContractType/EndDate consistency, and requiring active Organization references for active contracts.
+Affected areas: Domain, Application, Infrastructure, docs.
+Affected files: backend/Domain/EmploymentContracts/EmploymentContract.cs, backend/Application/EmploymentContracts/Commands/CreateEmploymentContract/CreateEmploymentContractCommand.cs, backend/Application/EmploymentContracts/Commands/UpdateEmploymentContract/UpdateEmploymentContractCommand.cs, backend/Application/EmploymentContracts/Common/EmploymentContractReferenceValidator.cs, backend/Application/Abstractions/Persistence/IEmploymentContractRepository.cs, backend/Infrastructure/Persistence/Repositories/EmploymentContractRepository.cs, docs/system-overview-and-change-log.en.txt, docs/system-overview-and-change-log.txt
+Verification: dotnet build backend/SMIT.HRSystem.sln --no-restore -v minimal -m:1 succeeded with local MSBuild cache-file warnings; authenticated smoke tests confirmed fixed-term contracts without EndDate fail, valid fixed-term contract creation succeeds, EmployeeId reassignment during update fails, and overlapping active contract creation for the same employee fails.
+
+[2026-06-02 16:28:06 +03:00]
+Type: Code change
+Summary: Completed Phase 5A-3 by adding the first EmploymentContract foundation with domain rules, CQRS handlers, repository and EF persistence, REST endpoints, and a safe nullable Organization reference shape without implementing EOSB, Qiwa sync, payroll linkage, or an approval engine.
+Affected areas: Domain, Application, Infrastructure, API, database, docs.
+Affected files: backend/Domain/EmploymentContracts/EmploymentContract.cs, backend/Domain/EmploymentContracts/Enums/ContractType.cs, backend/Application/EmploymentContracts/*, backend/Application/Abstractions/Persistence/IEmploymentContractRepository.cs, backend/API/Contracts/EmploymentContracts/*, backend/API/Controllers/EmploymentContractsController.cs, backend/Infrastructure/Persistence/Configurations/EmploymentContractConfiguration.cs, backend/Infrastructure/Persistence/Repositories/EmploymentContractRepository.cs, backend/Infrastructure/Persistence/HrDbContext.cs, backend/Infrastructure/DependencyInjection.cs, backend/Infrastructure/Persistence/Migrations/20260602100039_AddEmploymentContractFoundation.cs, backend/Infrastructure/Persistence/Migrations/20260602100039_AddEmploymentContractFoundation.Designer.cs, backend/Infrastructure/Persistence/Migrations/HrDbContextModelSnapshot.cs, docs/system-overview-and-change-log.en.txt, docs/system-overview-and-change-log.txt
+Verification: dotnet build backend/SMIT.HRSystem.sln --no-restore -v minimal -m:1 succeeded with local MSBuild cache-file warnings; dotnet ef database update applied AddEmploymentContractFoundation to SMIT_HR_Dev; confirmed the EmploymentContracts table and migration history with sqlcmd; authenticated smoke-tested employment contract create, get by ID, update, and list by employee.
+
+[2026-06-02 12:45:50 +03:00]
+Type: Code change
+Summary: Completed Phase 5A-2 by adding nullable DepartmentId, BranchId, and JobTitleId reference readiness to Employee while keeping existing DepartmentCode, DepartmentName, and JobTitle string fields unchanged and supported.
+Affected areas: Domain, Application, Infrastructure, API, database, docs.
+Affected files: backend/Domain/Employees/Employee.cs, backend/Application/Employees/Commands/CreateEmployee/CreateEmployeeCommand.cs, backend/Application/Employees/Commands/UpdateEmployee/UpdateEmployeeCommand.cs, backend/Application/Employees/Common/EmployeeMappings.cs, backend/Application/Employees/Dtos/EmployeeDto.cs, backend/API/Contracts/Employees/CreateEmployeeRequest.cs, backend/API/Contracts/Employees/UpdateEmployeeRequest.cs, backend/API/Controllers/EmployeesController.cs, backend/Infrastructure/Persistence/Configurations/EmployeeConfiguration.cs, backend/Infrastructure/Persistence/Migrations/20260601083547_AddEmployeeOrganizationReferences.cs, backend/Infrastructure/Persistence/Migrations/20260601083547_AddEmployeeOrganizationReferences.Designer.cs, backend/Infrastructure/Persistence/Migrations/HrDbContextModelSnapshot.cs, docs/system-overview-and-change-log.en.txt, docs/system-overview-and-change-log.txt
+Verification: dotnet build backend/SMIT.HRSystem.sln --no-restore -v minimal failed with 0 compiler errors in the local parallel MSBuild path; dotnet build backend/SMIT.HRSystem.sln --no-restore -v minimal -m:1 succeeded; dotnet ef database update applied AddEmployeeOrganizationReferences to SMIT_HR_Dev; authenticated smoke-tested Employee create/update with and without organization reference IDs and verified missing DepartmentId returns 404.
+
+[2026-06-01 10:06:24 +03:00]
+Type: Database readiness
+Summary: Added and applied the Organization master data EF Core migration for Departments, Branches, and JobTitles so the existing Organization endpoints are runtime-ready before Phase 5A-2.
+Affected areas: Infrastructure, database, docs.
+Affected files: backend/Infrastructure/Persistence/Migrations/20260601051243_AddOrganizationMasterDataTables.cs, backend/Infrastructure/Persistence/Migrations/20260601051243_AddOrganizationMasterDataTables.Designer.cs, backend/Infrastructure/Persistence/Migrations/HrDbContextModelSnapshot.cs, docs/system-overview-and-change-log.en.txt, docs/system-overview-and-change-log.txt
+Verification: dotnet build backend/API/SMIT.HR.API.csproj --no-restore -v minimal -m:1; dotnet ef database update against SMIT_HR_Dev; confirmed Departments, Branches, and JobTitles tables and migration history with sqlcmd; authenticated smoke-tested GET/POST Organization endpoints.
+
+[2026-05-21 12:51:52 +03:00]
+Type: Code change
+Summary: Added the first Organization foundation slice with Department, Branch, and JobTitle domain entities, CQRS handlers, repositories, EF configurations, DbContext registrations, and REST endpoints without changing Employee fields or adding migrations.
+Affected areas: Domain, Application, Infrastructure, API, docs.
+Affected files: backend/Domain/Organization/*, backend/Application/Organization/*, backend/Application/Abstractions/Persistence/IDepartmentRepository.cs, backend/Application/Abstractions/Persistence/IBranchRepository.cs, backend/Application/Abstractions/Persistence/IJobTitleRepository.cs, backend/Infrastructure/Persistence/Configurations/DepartmentConfiguration.cs, backend/Infrastructure/Persistence/Configurations/BranchConfiguration.cs, backend/Infrastructure/Persistence/Configurations/JobTitleConfiguration.cs, backend/Infrastructure/Persistence/Repositories/DepartmentRepository.cs, backend/Infrastructure/Persistence/Repositories/BranchRepository.cs, backend/Infrastructure/Persistence/Repositories/JobTitleRepository.cs, backend/Infrastructure/Persistence/HrDbContext.cs, backend/Infrastructure/DependencyInjection.cs, backend/API/Contracts/Organization/*, backend/API/Controllers/DepartmentsController.cs, backend/API/Controllers/BranchesController.cs, backend/API/Controllers/JobTitlesController.cs, docs/system-overview-and-change-log.en.txt, docs/system-overview-and-change-log.txt
+Verification: dotnet build backend/SMIT.HRSystem.sln --no-restore -v minimal
+
+[2026-05-06 13:15:06 +03:00]
+Type: Frontend implementation
+Summary: Added a React/Vite/Tailwind operational test interface for login, current user display, GOSI calculation, employee creation, and employee listing, with Vite proxying API calls to the backend.
+Affected areas: frontend, docs.
+Affected files: frontend/package.json, frontend/index.html, frontend/tsconfig.json, frontend/vite.config.ts, frontend/tailwind.config.js, frontend/postcss.config.js, frontend/src/main.tsx, frontend/src/styles.css, docs/system-overview-and-change-log.en.txt, docs/system-overview-and-change-log.txt
+Verification: npm install; npm run build; Vite dev server on http://localhost:5173; verified frontend page load and login through the Vite API proxy.
+
+[2026-05-04 17:06:56 +03:00]
+Type: Docker/full-run fix
+Summary: Enabled Development database initialization with retry so Docker startup applies migrations and seed data after SQL Server is reachable.
+Affected areas: API, Infrastructure startup, docs.
+Affected files: backend/API/Program.cs, docs/system-overview-and-change-log.en.txt, docs/system-overview-and-change-log.txt
+Verification: dotnet build backend/SMIT.HRSystem.sln --no-restore -v minimal
+
+[2026-05-04 16:25:29 +03:00]
+Type: Docker setup
+Summary: Added Docker support for running the API with SQL Server through Docker Compose.
+Affected areas: API, infrastructure configuration, docs.
+Affected files: .dockerignore, backend/API/Dockerfile, docker-compose.yml, docs/system-overview-and-change-log.en.txt, docs/system-overview-and-change-log.txt
+Verification: docker compose config; dotnet build backend/SMIT.HRSystem.sln --no-restore -v minimal. docker compose up -d --build is blocked until Docker Desktop daemon is running.
+
+[2026-05-04 07:31:29 +03:00]
+Type: Critical fix
+Summary: Disabled the default Windows Event Log logging provider for the API startup path and kept Console/Debug logging, preventing request failures in restricted local Windows environments.
+Affected areas: API, docs.
+Affected files: backend/API/Program.cs, docs/system-overview-and-change-log.en.txt, docs/system-overview-and-change-log.txt
+Verification: dotnet build backend/SMIT.HRSystem.sln --no-restore -v minimal
+
+[2026-05-03 16:39:37 +03:00]
+Type: Code documentation
+Summary: Added concise paired English and Arabic comments inside key code sections, and updated repository guidance for bilingual explanatory code comments.
+Affected areas: API, Domain, docs, repository guidance.
+Affected files: AGENTS.md, backend/API/Program.cs, backend/API/Controllers/EmployeesController.cs, backend/Domain/Employees/Employee.cs, backend/Domain/Payroll/GosiCalculator.cs, docs/system-overview-and-change-log.en.txt, docs/system-overview-and-change-log.txt
+Verification: dotnet build backend/SMIT.HRSystem.sln --no-restore -v minimal
+
+[2026-05-03 16:37:12 +03:00]
+Type: Documentation
+Summary: Added the English system overview and change log file, and updated repository guidance so both Arabic and English documentation logs stay current with future code changes.
+Affected areas: docs, repository guidance.
+Affected files: AGENTS.md, docs/system-overview-and-change-log.en.txt, docs/system-overview-and-change-log.txt
+Verification: Manual review of the English file content, update rules, and affected guidance.
